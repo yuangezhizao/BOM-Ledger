@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0"]
+dev = ["pytest==9.2.0", "xlwt==1.3.0"]
 
 [project.scripts]
 bom-ledger = "bom_ledger.cli:main"
