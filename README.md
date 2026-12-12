@@ -1,1 +1,151 @@
 # BOM-Ledger
+
+OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本把立创商城订单导入 InvenTree，作为库存账的起点；实物盘点、BOM 齐套、项目预留与 Jira 写回在后续版本实现。InvenTree 是库存账的唯一来源，本工具不保存库存数量。
+
+部署与开发都由两部分组成：
+
+| 部分 | 部署 | 开发 |
+| --- | --- | --- |
+| InvenTree | cn-tx-bj3-c9 上的容器 | 本机的一次性容器实例 |
+| bom-ledger | Ubuntu 24.04 的系统 Python 3.12（容器化计划在 Cloud Agent 环境的 PR 中补充） | Ubuntu 24.04 的系统 Python 3.12 |
+
+## 部署
+
+### InvenTree
+
+在 cn-tx-bj3-c9 上执行：
+
+```bash
+mkdir -p ~/inventree && cd ~/inventree
+for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
+# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.7.6
+cat > docker-compose.override.yml <<'YAML'
+services:
+  inventree-proxy:
+    environment:
+      INVENTREE_SITE_URL: "http://"
+YAML
+docker compose run --rm inventree-server invoke update
+docker compose run --rm inventree-server invoke superuser
+docker compose up -d
+```
+
+- 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.7.6，升级前先在一次性实例上跑集成测试。
+- `invoke superuser` 交互式创建管理员账号；官方 `.env` 里的 `INVENTREE_ADMIN_*` 默认是注释掉的，不建账号就无法登录，也取不到 API 令牌。
+- 服务器：cn-tx-bj3-c9 是腾讯云轻量应用服务器（CentOS Stream 9），已装 Docker 29.9.2。
+- 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
+- 对外访问：公网 IP 加非标准端口，不启用 HTTPS；令牌与密码经 HTTP 明文传输。
+- 防火墙：只对该端口放行并限制来源 IP，不要放行 443 与 8000；家里宽带 IP 变化后要更新来源 IP。
+- Caddy（compose 自带的反向代理容器 inventree-proxy）在容器内监听的端口取自 `INVENTREE_SITE_URL`：直接写成带端口的地址会与 `INVENTREE_HTTP_PORT` 的映射对不上，所以上面的 override 把代理容器单独覆盖为 `http://`。这个覆盖在桥接网络下尚未实测，部署后先确认能从公网端口打开界面。
+- 保持 compose 默认的容器网络，不要改成 host 网络。
+- 国内拉取 Docker Hub 镜像不稳定时，给 Docker 守护进程配内网 Windows 机器上的 HTTP 代理，或配置镜像加速。
+- 容器访问不了 PyPI 时 `invoke update` 会失败，改用 `docker compose run --rm inventree-server invoke migrate`，再执行 `docker compose run --rm inventree-server invoke static`。
+- 界面要经 Caddy 访问；直连 8000 端口会出现 INVE-E1 空白页。
+- 实测内存约 1.9 GB，镜像约 2.9 GB。
+- 备份：InvenTree 自带备份任务，外加服务器快照。
+- 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
+
+生成 API 令牌：SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
+
+### bom-ledger
+
+目前在 Ubuntu 24.04 上用系统自带的 Python 3.12 运行，经公网端口访问 cn-tx-bj3-c9 上的 InvenTree。服务器的 CentOS Stream 9 自带 Python 3.9，低于本工具要求的 3.12，所以在服务器上运行要等容器化。
+
+```bash
+sudo apt install -y python3-venv
+git clone git@github.com:yuangezhizao/BOM-Ledger.git && cd BOM-Ledger
+python3 -m venv .venv && .venv/bin/pip install -e .
+. .venv/bin/activate
+export INVENTREE_API_HOST=http://<公网 IP>:<端口>
+export INVENTREE_API_TOKEN=<InvenTree 令牌>
+```
+
+- Ubuntu 24.04 默认没有 `python3-venv`，缺少时 `python3 -m venv` 报 ensurepip 不可用。
+- 以下命令都在激活虚拟环境后的同一个终端里执行；新开终端要重新 `. .venv/bin/activate` 并设置两个环境变量。
+
+## 日常流程
+
+| 场景 | 操作 |
+| --- | --- |
+| 首次使用 | `bom-ledger setup` |
+| 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` |
+| 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` |
+| 淘宝采购 | 在 InvenTree 界面录入 |
+
+- 导出入口：立创商城「我的订单 → 导出物料明细」，单次最多 3 个月。
+- 导入后的数量是累计购买量，不是实际在库量；实物盘点在后续版本实现。
+- 重复导入时已有订单只更新状态，有签收日期后才收货到「待分拣区」。
+- 导入后才在立创商城取消的订单，重新导出导入后对应的采购单会被取消；已收货完成的采购单不动，要退货时在 InvenTree 里手工处理。
+- 淘宝采购：建「淘宝-店铺名」供应商与采购单，行备注写渠道、券、项目；立创有售的料用 C 编号（立创商城的商品编号，如 C2907002）作零件编号。
+
+## 命令参考
+
+完整选项以 `bom-ledger --help` 与 `bom-ledger <命令> --help` 为准。
+
+| 命令 | 参数 | 作用 |
+| --- | --- | --- |
+| `bom-ledger setup` | 无 | 建库位树、立创商城供应商与「元件」分类，可重复执行 |
+| `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
+| `bom-ledger --version` | 无 | 显示版本号 |
+
+`setup` 与 `import-orders` 都从环境变量读取 InvenTree 的连接信息：
+
+- `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
+- `INVENTREE_API_TOKEN`：API 令牌，生成方式见「部署」中的 InvenTree 一节。只能含可见的 ASCII 字符，混入空格或换行时报错。
+
+`setup` 输出 `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`，即三个库位与立创商城供应商在 InvenTree 中的主键。
+
+`import-orders` 输出一行计数：
+
+| 计数 | 含义 |
+| --- | --- |
+| 订单行 | 解析出的未取消订单的商品行数，多份导出中重复的行只算一次 |
+| 新建零件 | 本次新建的零件数；立创商城供应商零件随之新建，不单独计数 |
+| 新建采购单 | 本次新建并下单的采购单数 |
+| 收货 | 本次收货到「待分拣区」的采购单数 |
+| 更新状态 | 本次设置或改变自定义状态的采购单数 |
+| 取消 | 本次随立创取消的采购单数 |
+
+再导入同一批文件时，除订单行外都是 0。
+
+出错时：
+
+- 配置、连接、InvenTree 请求与文件格式的错误不打印 traceback，最后输出一行 `Error: …`，退出码为 1。
+  - 连接或请求失败时，官方库自己的诊断日志会先写到 stderr。
+  - 导入中途断网或超时，检查网络后重新执行同一命令；已写入的不会重复。
+  - 重新执行时若提示采购单停在待下单状态，按提示在 InvenTree 删除该采购单后再导入。
+- 命令或参数用错（如没有给文件、传了目录）时提示用法，退出码为 2。
+- 全部文件解析完才连接 InvenTree，任何一份文件有错都不会写入。
+
+## 开发
+
+### 一次性 InvenTree 实例
+
+集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
+
+```bash
+mkdir -p ~/inventree-dev && cd ~/inventree-dev
+for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
+sed -i 's/^INVENTREE_TAG=.*/INVENTREE_TAG=1.7.6/' .env
+cat >> .env <<'ENV'
+INVENTREE_ADMIN_USER=admin
+INVENTREE_ADMIN_PASSWORD=dev-admin-pass
+INVENTREE_ADMIN_EMAIL=admin@example.com
+ENV
+docker compose run --rm inventree-server invoke update
+docker compose up -d
+```
+
+- 官方 `.env` 的站点地址是 `http://localhost`，由 Caddy 监听 80 端口，所以 API 地址就是 `http://localhost`。
+- 开发实例在 `.env` 里直接写管理员账号，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
+- 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再从 `invoke update` 重来。
+
+### bom-ledger
+
+```bash
+sudo apt install -y python3-venv
+git clone git@github.com:yuangezhizao/BOM-Ledger.git && cd BOM-Ledger
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+```
+
+运行测试、测试的目录与新增约定见 `tests/README.md`。
