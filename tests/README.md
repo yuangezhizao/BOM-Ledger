@@ -1,0 +1,105 @@
+# 测试
+
+`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库。
+
+## 1. 运行
+
+在本仓根目录，按根目录 `README.md`「开发」装好开发依赖并建好一次性实例后：
+
+```bash
+.venv/bin/pytest -q
+export INVENTREE_API_HOST=http://localhost
+export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass http://localhost/api/user/token/ | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+export BOM_LEDGER_TEST_INSTANCE=1
+.venv/bin/pytest -q
+```
+
+- 第一次运行只跑单元测试，集成测试显示为 skipped；设置三个环境变量后，同一条命令连同集成测试一起运行。
+- 在 Cursor 云端 VM 上，API 地址与取令牌的地址都是 `http://localhost:8000`（plan 附录 A.3）。
+- 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
+- 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中。
+
+## 2. 目录与分类
+
+| 文件 | 对应源码（`src/bom_ledger/`） |
+|---|---|
+| `unit/test_lcsc_orders.py` | `lcsc_orders.py` |
+| `unit/test_sheets.py` | `sheets.py` |
+| `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
+| `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
+| `unit/test_config.py` | `config.py` |
+| `unit/test_inventree_client.py` | `inventree_client.py` |
+| `unit/test_cli.py` | `cli.py` |
+| `integration/test_setup.py` | `setup_data.py` |
+| `integration/test_orders.py` | `orders_sync.py` |
+
+本表即登记处，新增测试文件时同步更新。
+
+公共代码：
+
+- `conftest.py`：`order_row()` 按立创导出的列生成一行。
+  - 夹具 `order_file`：完整的导出，含合计行、费用行与一张已取消的订单。
+  - 夹具 `make_order_file`：按给定的行写一份最简导出。
+- `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据。
+- `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现 `sync_orders` 用到的接口，状态流转与实测一致（spec §2.3）。
+
+### 2.1 单元测试覆盖的内容
+
+- `test_lcsc_orders.py`：订单明细解析。
+  - 跳过合计行与费用行，保留已取消的行，读出签收日期。
+  - 短行缺失的单元格按空值处理；`.xls` 与 `.xlsx` 读出的结果相同。
+  - 多份导出重叠时取进度最高的一份（含取消），进度相同取后读的文件。
+  - 同一份导出中键相同的多行都保留，重叠导出之间按出现序号一一对应。
+  - 缺表头、缺列或明细行缺订单编号、订单状态时报错并指出文件。
+  - 订购数量不是正整数或单价不是非负数时报错，指出文件与商品编号；0 元单价放行。
+- `test_sheets.py`：
+  - 读取 `.xls` 的第一个工作表；读取 `.xlsx` 后关闭工作簿；空值判断。
+  - 不是工作簿或已损坏的文件（截断的 `.xls`、普通 zip、缺工作簿的 OOXML、工作表 XML 截断）报错并指出文件。
+  - 文件不存在时照常抛出 `FileNotFoundError`。
+- `test_order_states.py`：立创状态文字到自定义状态名的换算：已签收的不设状态，已发货未签收的记为「已发货（未签收）」，其余沿用状态文字。
+- `test_orders_sync.py`：导入的编排。
+  - 新建、幂等、旧导出不写入、自定义状态之间的转换。
+  - 同一订单中 C 编号相同的两行建为两条采购单行，共用一个零件。
+  - IPN 改过的零件在新订单中不重复建。
+  - 待下单的采购单使导入在写入前报错。
+  - 立创取消时只取消一次已下单的采购单。
+  - 收货数量的精度、分类名截断。
+- `test_config.py`：环境变量校验；令牌含可见 ASCII 以外的字符时报错，报错不含令牌；`Settings` 的 repr 不含令牌。
+- `test_inventree_client.py`：
+  - 请求失败时错误信息不含令牌。
+  - 建连失败（拒绝连接、认证失败、超时、地址格式）时只报一行错误。
+  - 请求阶段断网、超时或响应不是 JSON 时只报一行错误。
+  - 官方库返回 None 时报错。
+  - 分页结果取到最后一页。
+  - `find_one` 不把 None 当成字符串比较。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录。
+
+### 2.2 集成测试覆盖的内容
+
+- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确。
+- `test_orders.py`：
+  - 导入可重复执行，已取消的订单不建采购单。
+  - 未签收订单带自定义状态且不收货；签收后收货到待分拣区。
+  - 重新导入旧导出不改动已完成的采购单。
+  - 遗留的待下单采购单使导入报错。
+  - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
+
+## 3. 命名
+
+- 文件 `test_<被测模块>.py`，按是否连 InvenTree 放在 `unit/` 或 `integration/`。
+- 测试函数名描述行为，如 `test_reimport_writes_nothing`。
+- 集成测试文件开头写 `pytestmark = pytest.mark.integration`；标记 `integration` 在 `pyproject.toml` 中注册。
+
+## 4. 新增测试
+
+1. 解析与纯逻辑：在 `unit/` 中用 `make_order_file` 生成导出，不读真实文件。
+2. 导入的编排：先在 `unit/test_orders_sync.py` 中用 `FakeInvenTree` 写；它缺的接口按 InvenTree 的实测行为补上，不凭猜测。
+3. 依赖 InvenTree 真实行为（状态码、过滤、取消）的：在 `integration/` 中写，订单编号与 C 编号带每次运行的随机数，写法同 `test_orders.py` 中的 `uuid`。
+4. 更新 §2 的表与对应的覆盖清单。
+
+## 5. 注意
+
+- 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
+- 只有 `test_orders_import_is_idempotent` 用固定的 SO-T1 至 SO-T3，它只验证幂等；其余集成测试的编号每次运行都不同，所以可以在同一个实例上反复运行。
+- 先写测试再实现时，新测试会在尚未修改的代码上真实写入；留下的对象要手工清理，或换成全新实例。
+- 真实数据与集成测试共用一个实例时，先导入真实数据再跑集成测试：测试新建的自定义状态会占用状态键，改变真实数据的状态键。
