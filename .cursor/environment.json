@@ -1,0 +1,8 @@
+{
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "install": "sudo -n -E bash .cursor/install.sh",
+  "start": "sudo -n -E bash .cursor/start-inventree.sh; sudo -n -E bash .cursor/start.sh"
+}
