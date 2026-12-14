@@ -1,0 +1,64 @@
+# AGENTS
+
+## 交互约定
+
+- 与本仓库交互时，请始终使用中文回复（代码、路径、命令除外）。
+
+## 优先级
+
+- 作者在对话中的当次指令优先于本文件，本文件优先于技能中的流程要求。superpowers 等技能的流程在本仓库只作可选参考，作者已明确同意不必为满足技能流程而停下或补做步骤；spec 与 plan 仍按 [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) 的写法与格式写。
+- 因本文件或技能而停下、请求确认或偏离任务时，说明是哪个文件的哪一句。
+
+## 项目
+
+- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城订单导入 InvenTree；用法见 [`README.md`](README.md)。
+- InvenTree 是库存账的唯一来源，本工具不保存库存数量，也没有本地状态。
+- 真实订单导出与 BOM 不进仓库（导出含收货人），测试只用合成数据；令牌只经环境变量传入。
+- 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
+
+## 开发与测试
+
+- Python 用系统的 3.12，虚拟环境在仓库根目录的 `.venv`，Cloud Agent 的 `install` 已装好开发依赖；分支改了 `pyproject.toml` 时重跑 `.venv/bin/pip install -e ".[dev]"`。
+- 一次性 InvenTree 1.7.6 在 Cloud Agent 启动时自动运行，API 地址 `http://localhost`（[`.cursor/AGENTS.md`](.cursor/AGENTS.md)）；不在 Cloud Agent 中时按 README「开发」自建。
+- 运行全部测试（取令牌必须带唯一的 `name`，否则只有第一次返回令牌；不设置这三个变量时只跑单元测试）：
+
+```bash
+export INVENTREE_API_HOST=http://localhost BOM_LEDGER_TEST_INSTANCE=1
+export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/api/user/token/?name=agent-$(date +%s%N)" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+.venv/bin/pytest -q -W error::DeprecationWarning
+```
+
+- 测试的目录、分类与新增约定见 [`tests/README.md`](tests/README.md)。
+- 新增或修改 shell 脚本先跑 `shellcheck -x -P SCRIPTDIR <脚本>`，要求 0 条（含 style 级）。
+- 改了 spec 或 plan 按 [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「检查」一条检查；改了 `.cursor/` 按 `.cursor/AGENTS.md`「验证」一条验证。plan 另有要求时以 plan 为准。
+
+## 提交约定
+
+- 标题按 [cz-conventional-emoji v1.1.8](https://github.com/gaoac/cz-conventional-emoji/blob/v1.1.8/engine.js#L21) 的格式 `<type>(<scope>): <emoji> <描述>`：先选与改动相符的 gitmoji，type 由 emoji 决定（取该文件的 `GITMOJI_TYPE_MAP`，未列出的取 gitmoji 名称），如 ✨ `feat`、🐛 `fix`、📝 `docs`、✅ `test`、👷 `ci`、🔧 `chore`、🔨 `hammer`、💡 `comments`；scope 必填，取改动所在的模块，常用的见 `git log`；描述用一句动宾短语，不加句号。例外：`.cursor/Dockerfile` 的提交沿用各仓惯用的 `chore(cloud-env): 🐳`，根目录 `Dockerfile` 用 `chore(docker): 🐳`。
+- 一个提交只做一件事，一句话说不清就拆开。
+- 正文写 diff 看不出的内容：要解决的问题与根因、为什么选这个做法（必要时写被否决的替代）、副作用与合并后须知；不复述改了哪些文件，不写过程；简单改动可以不写正文。
+- 正文写成「- 」开头的要点，每条只讲一件事。
+- 关联的 spec 写成文末脚注 `Refs: docs/superpowers/specs/<文件>.md §X`，它不能代替正文中的原因。
+- spec 与 plan 放在 PR 的最后一个提交。
+
+## 去向表
+
+| 要做的事 | 先读 |
+|---|---|
+| 改 Cloud Agent 环境：`.cursor/` 下的文件 | [`.cursor/AGENTS.md`](.cursor/AGENTS.md) |
+| 写或改 `docs/superpowers/` 下的 spec、plan | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) |
+| 写或改测试 | [`tests/README.md`](tests/README.md) |
+| 了解设计决策与 InvenTree 的实测行为 | `docs/superpowers/specs/` 中对应主题的 spec |
+| 新增给 agent 的约定 | 本文件只写几乎每个任务都用得到、读代码推不出来的内容，其余写进对应目录的 `AGENTS.md`；本文件不超过 8 KiB |
+
+## Cursor Cloud specific instructions
+
+只适用于 Cursor Cloud Agent 的 VM。
+
+- **身份**：提交身份为仓库配置的 `Cursor Agent <cursoragent@cursor.com>`，带 SSH 签名。环境注入了 `GIT_AUTHOR_*`、`GIT_COMMITTER_*` 时，提交、rebase 前要加 `env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL`。
+- **`Co-authored-by` 尾注**：`.git/config` 的 `core.hooksPath` 指向 `~/.cursor/agent-hooks/<id>/`，其中的 `commit-msg` 与 `prepare-commit-msg` 由 Cursor 在每次 Agent Run 启动时生成，会把发起本次 Run 的 Cursor 账户追加为 `Co-authored-by`（`prepare-commit-msg` 在 `--no-verify` 时也运行）。本仓允许带该尾注，但地址只能是 `远哥制造 <yuangezhizao@users.noreply.github.com>`。
+  - 每次 Run 第一次提交前，查看两个 `*.cursor.co-author` 文件中的 `CO_AUTHORS`，不是该地址就改成它；只对本次 Run 有效。
+  - 不要用 `--no-verify`（`pre-commit` 做密钥扫描）；推送前用 `git log --format=%B origin/dev..HEAD | grep -i co-authored-by` 确认没有其他地址。
+- **保留作者时间**：rebase（含 fixup、reword）和 `--amend` 都要保留 author time，committer time 可以变化。不要用 `--reset-author`、`--ignore-date`、`--date`，也不用 `--committer-date-is-author-date`。
+- **PR 与 GitHub 账户**：推送可以使用 Cloud Agent 自带的 `cursor` 账户凭据，创建、更新 PR 用其自带的 PR 管理工具。`gh`（`cursor` 账户）的写操作会返回 HTTP 403 `Resource not accessible by integration`，需要时请作者 `gh auth login` 登录本人账户，登录随时可能被环境刷新覆盖。
+- **打码**：`git remote -v`、push 报错可能显示带令牌的地址，输出前要先打码。

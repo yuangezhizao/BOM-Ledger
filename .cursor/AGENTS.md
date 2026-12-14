@@ -1,0 +1,15 @@
+# Cursor Cloud Agent 环境
+
+改 `.cursor/` 下的环境配置（`environment.json`、`Dockerfile`、`install.sh`、`start-inventree.sh`、`start.sh`）前读本文件。提交与 GitHub 操作的约定在根 [`AGENTS.md`](../AGENTS.md) 的「Cursor Cloud specific instructions」。
+
+- **当前活动**：`.cursor/environment.json` → `.cursor/Dockerfile`（Dockerfile 模式，配置即代码）：自建 `ubuntu:24.04`，apt 安装 Python、检查工具与通用 / 诊断 CLI，再装 Docker 与 Tailscale、写 sudoers，末尾 `USER ubuntu`。取舍见 spec [`2026-12-14-bom-ledger-cloudagent-env-design.md`](../docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md) §3.2、Q1。仓库根目录的 `Dockerfile` 是 bom-ledger 的运行镜像，不属于本环境。
+- **构建上下文**：`build.context` 为 `..`，即仓库根目录，根目录 `.dockerignore` 的白名单同样生效；本 Dockerfile 不 `COPY` 任何文件，不受影响。
+- **Docker 层**：照官方文档「Running Docker」的写法：`docker-ce`、`docker-ce-cli` 锁定版本（`DOCKER_VERSION`），存储驱动 `fuse-overlayfs`，iptables 用 legacy，`ubuntu` 在 `docker` 组（spec §2.5、Q5）。守护进程由 `install.sh`、`start-inventree.sh` 用 `service docker start` 拉起，日志在 `/var/log/docker.log`。
+- **一次性 InvenTree**：`install.sh` 在 Build 时于 `/home/ubuntu/inventree-dev` 下载 1.7.6 的官方 compose、拉取镜像并 `invoke update`，结果进快照；`start-inventree.sh` 每次 Agent 启动时 `docker compose up -d --wait`。这段与 README「开发」的命令一致，改一处要同步改另一处。地址、管理员与取令牌见 spec §3.5。用默认的桥接网络，iptables 必须是 legacy（spec §2.6、Q6）。不要在运行中切换后端：Docker 清不掉另一个后端的旧规则，网络会一直不通。
+- **注释组**：apt 包组的组名与顺序沿用 rknn_model_zoo 仓的 `.cursor/Dockerfile`，Rockchip 专用的六组不写（spec §3.2）。新增 apt 包先查 FROM digest 的 `dpkg-query -W`，已在 FROM 的不写。
+- **生效条件**：按[官方 resolution order](https://cursor.com/docs/cloud-agent/setup#environment-resolution-order)，个人、团队 saved environment 优先于仓库的 `.cursor/environment.json`，且只在 **environment.json location** 指向该文件时才读取它。本仓的 saved environment 是首次启动 Agent 时平台自动建的空配置，平台不会自动改指向，要在 Dashboard 中把 location 改为该文件（spec Q7）。Build 使用默认分支 `dev` 的配置。
+- **grilling**：`install`（`sudo -n -E bash .cursor/install.sh`）在创建 Environment Build 时把固定 commit `85f83d3` 的技能写入 `$HOME/.cursor/skills/grilling/SKILL.md`（不进 git），并 `chown` 给 `ubuntu`。新 Agent 须从捕获了该 install 的 Build 启动。
+- **用户与远程接入**：默认用户 `ubuntu`（免密 sudo，在 `docker` 组）。`start` 先运行 `start-inventree.sh`，再以 `;` 运行 `start.sh`；后者以 kernel 模式拉起 Tailscale 与 sshd，节点名 `cursor-agent-for-bom-ledger-<bcId 去掉 bc- 后的第一段>`，需要用户级 Secrets `TAILSCALE_AUTHKEY`、`SSH_AUTHORIZED_KEYS`（与另外 6 个仓共用；缺失时 `start.sh` 失败，InvenTree 不受影响）。`start-user.status` 只反映 `start.sh`；两个脚本成功时都打印 `…: complete`，以 `/tmp/cursor/start-user/start-user.log` 为准。
+- **规则缓存**：Cursor Cloud 注入的 `AGENTS.md` 取自 Environment Build 时写入的 `/opt/cursor/.exec-daemon/request-context-cache.json`，Run 启动后切换分支或修改文件都不会更新；改了 `AGENTS.md` 要等新的 Environment Build 完成，新开的 Run 才会用上；验证改动时用不读该缓存的客户端（如 Codex），或用 `trigger-environment-build` 的 `refs` 从分支做草稿 Build（不激活），再用 `Task` 的 `machine.environment_build_id` 在其上起新 Agent（见「验证」）。
+- **验证**：改了 Dockerfile 先在本仓根目录 `docker build --check -f .cursor/Dockerfile .` 并构建；改了任何环境文件都推送分支后做草稿 Build，再在其上起新 Agent 核对 `docker compose ps` 与全部测试（命令见 spec 所链 plan 的附录）。草稿 Build 不影响其他 Agent。新 Agent 的 `start` 取自 saved environment 而不是草稿 Build：location 指向 `.cursor/environment.json` 之后，核对 `/tmp/cursor/start-user/start-user.log` 中的两个 `complete`；指向之前，或分支改了 `start` 时，要在新 Agent 中逐字手动运行分支上 `environment.json` 的 `start` 命令。
+- **CI**：本仓暂无 CI。
