@@ -7,7 +7,7 @@ OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本�
 | 部分 | 部署 | 开发 |
 | --- | --- | --- |
 | InvenTree | cn-tx-bj3-c9 上的容器 | 本机的一次性容器实例 |
-| bom-ledger | Ubuntu 24.04 的系统 Python 3.12（容器化计划在 Cloud Agent 环境的 PR 中补充） | Ubuntu 24.04 的系统 Python 3.12 |
+| bom-ledger | Ubuntu 24.04 的系统 Python 3.12；运行镜像见「部署 → bom-ledger」 | Ubuntu 24.04 的系统 Python 3.12 |
 
 ## 部署
 
@@ -49,7 +49,7 @@ docker compose up -d
 
 ### bom-ledger
 
-目前在 Ubuntu 24.04 上用系统自带的 Python 3.12 运行，经公网端口访问 cn-tx-bj3-c9 上的 InvenTree。服务器的 CentOS Stream 9 自带 Python 3.9，低于本工具要求的 3.12，所以在服务器上运行要等容器化。
+目前在 Ubuntu 24.04 上用系统自带的 Python 3.12 运行，经公网端口访问 cn-tx-bj3-c9 上的 InvenTree。服务器的 CentOS Stream 9 自带 Python 3.9，低于本工具要求的 3.12，所以在服务器上要用运行镜像（见下文「运行镜像」）。
 
 ```bash
 sudo apt install -y python3-venv
@@ -62,6 +62,21 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 
 - Ubuntu 24.04 默认没有 `python3-venv`，缺少时 `python3 -m venv` 报 ensurepip 不可用。
 - 以下命令都在激活虚拟环境后的同一个终端里执行；新开终端要重新 `. .venv/bin/activate` 并设置两个环境变量。
+
+#### 运行镜像
+
+仓库根目录的 `Dockerfile` 构建只含 `bom-ledger` 的运行镜像。镜像的发布与分发随 CI 的 PR 补充，在那之前服务器上没有镜像，照旧在 Ubuntu 上运行。
+
+```bash
+docker build -t bom-ledger .
+cd <订单导出所在目录>
+docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN -v "$PWD:/work:ro" bom-ledger import-orders *.xls
+```
+
+- 在 InvenTree 所在的机器上运行：容器加入 InvenTree compose 的默认网络 `inventree_default`，直连 server，令牌不经公网传输。
+- 先在宿主机设置环境变量 `INVENTREE_API_TOKEN`；`-e` 只写变量名，令牌不出现在命令行中。
+- 导出文件以只读方式挂到容器的 `/work`，`*.xls` 由宿主机的 shell 展开为文件名，所以要在导出所在目录运行。
+- 运行 `setup`、`--version` 时把最后的 `import-orders *.xls` 换掉即可。
 
 ## 日常流程
 
@@ -148,4 +163,4 @@ git clone git@github.com:yuangezhizao/BOM-Ledger.git && cd BOM-Ledger
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 ```
 
-运行测试、测试的目录与新增约定见 `tests/README.md`。
+运行测试、测试的目录与新增约定见 `tests/README.md`。Cursor Cloud Agent 中 `.venv` 与一次性实例已就绪，运行测试的命令见根目录的 `AGENTS.md`。

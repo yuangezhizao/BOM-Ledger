@@ -9,13 +9,14 @@
 ```bash
 .venv/bin/pytest -q
 export INVENTREE_API_HOST=http://localhost
-export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass http://localhost/api/user/token/ | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/api/user/token/?name=pytest-$(date +%s%N)" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
 export BOM_LEDGER_TEST_INSTANCE=1
 .venv/bin/pytest -q
 ```
 
 - 第一次运行只跑单元测试，集成测试显示为 skipped；设置三个环境变量后，同一条命令连同集成测试一起运行。
-- 在 Cursor 云端 VM 上，API 地址与取令牌的地址都是 `http://localhost:8000`（plan 附录 A.3）。
+- 取令牌要带唯一的 `name`：不带时只有第一次返回令牌，之后返回 `["Token is not newly created."]`。
+- Cursor Cloud Agent 中实例已自动运行，地址同上（根目录的 `AGENTS.md`）；自建实例时 Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络可能不通（PR1 plan 附录 A.3）。
 - 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
 - 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中。
 

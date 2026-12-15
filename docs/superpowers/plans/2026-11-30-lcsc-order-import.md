@@ -42,7 +42,7 @@
 
 - 建实例与安装开发依赖的命令见 `README.md`「开发」，镜像锁定 1.7.6。
 - 取令牌、运行测试与集成测试的注意事项见 `tests/README.md`。
-- 在 Cursor 云端 VM 上，一次性实例要改用 host 网络（附录 A.3）。
+- 在 Cursor 云端 VM 上，Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络不通、一次性实例要改用 host 网络（附录 A.3）。
 
 ## 4. 提交
 
@@ -318,7 +318,7 @@ done
 
 ### A.3 云端 VM 上的一次性实例
 
-Cursor 云端 VM 里 Docker 的桥接网络不通，README「开发」的命令起不来，要改用 host 网络（spec §3.4）。§6 的验证证据都在这样的实例上得到。
+Cursor 云端 VM 的 legacy iptables 表中默认存在 `FORWARD` 丢包策略（推断为平台写入）：Docker 用 Ubuntu 24.04 默认的 nft 后端时，compose 建的自定义网络中容器之间不通（docker0 正常），README「开发」的命令起不来；按 Cursor 文档「Running Docker」把 iptables 切到 legacy 后原样可用，Cloud Agent 环境的镜像已这样配置（[`2026-12-14-bom-ledger-cloudagent-env-design.md`](../specs/2026-12-14-bom-ledger-cloudagent-env-design.md) §2.6）。后端不能切换时，改用下面的 host 网络写法（spec §3.4）。§6 的验证证据都在这样的实例上得到。
 
 在 README「开发」的 `invoke update` 之前执行：
 
