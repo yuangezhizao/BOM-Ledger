@@ -307,3 +307,61 @@ jobs:
             echo "gh attestation verify oci://${IMAGE}@${DIGEST} --repo ${REPO} --source-ref refs/heads/dev --signer-workflow ${REPO}/.github/workflows/bom-ledger-ci.yml@refs/heads/dev"
             echo "\`\`\`"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+  shellcheck:
+    name: 🐚 ShellCheck
+    # 只做静态检查，不执行脚本；用 runner 预装的 shellcheck
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🐚 检查全部 shell 脚本
+        shell: bash
+        run: |
+          set -euo pipefail
+          shellcheck --version
+          # -x -P SCRIPTDIR 跟随脚本中 source 的文件；默认级别（含 style），要求 0 条。仓库中的脚本都由本仓维护，不排除任何目录
+          mapfile -d '' files < <(git ls-files -z -- '*.sh')
+          printf '%s\n' "${files[@]}"
+          shellcheck -x -P SCRIPTDIR "${files[@]}"
+
+  doc-check:
+    name: 📝 文档检查
+    # 按 docs/superpowers/AGENTS.md 检查全部 spec 与 plan 的编号，并运行检查器自身的样例；每次都完整运行，不按改动文件跳过
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: 📤 检出文档与检查脚本（sparse）
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            tests
+
+      - name: 🧰 安装 python3-markdown-it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 与 .cursor/Dockerfile「检查工具」组同一个 Ubuntu 包；用系统 python3，不用 .venv
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-markdown-it
+
+      - name: 📝 检查编号并运行样例
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import markdown_it; print("markdown-it-py", markdown_it.__version__)'
+          python3 tests/tools/docs/check-headings.py
+          bash tests/tools/docs/check-samples.sh

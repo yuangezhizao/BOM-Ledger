@@ -29,13 +29,16 @@
 ## 改写已有文档
 
 - **编号不变**：章节号、Q 号、Task 号、附录号会被代码注释、其他 spec 与其他仓库引用；改写前用 `git grep` 查出引用，改写后编号不变。
-- **信息不删**：只删被推翻的中间状态与按轮次罗列经过的段落；改写后运行 `compare-tokens.py <改写前的提交> <文件…>`（取法见「检查」），逐条确认缺失项是写法变化还是漏掉。
+- **检查样例的原文不变**：`tests/tools/docs/check-samples.sh` 的 `mk` 样例会替换某两份文档中的原文，改写这两份文档时保留这些原文。
+- **信息不删**：只删被推翻的中间状态与按轮次罗列经过的段落；改写后运行 `python3 tests/tools/docs/compare-tokens.py <改写前的提交> <文件…>`，逐条确认缺失项是写法变化还是漏掉。
 - **单独提交**：只改结构的提交与改事实的提交分开。
 - **范例**：[rknn_model_zoo 仓的 Cloud Agent 环境 spec](https://github.com/yuangezhizao/rknn_model_zoo/blob/dev/docs/superpowers/specs/2026-11-30-rknn-model-zoo-cloudagent-env-design.md) 的 Q5 与 §3.4；更多见 [yuangezhizao/rknn-toolkit2](https://github.com/yuangezhizao/rknn-toolkit2) 仓的 CI spec Q2 与 §3.4。
 
 ## 检查
 
-- 本仓不放检查脚本，用 `yuangezhizao/rknn-toolkit2` 仓 `dev` 的同名脚本，各仓规则相同。每次新检出一份，不复用旧目录（旧检出可能不是当前的规则）：`T=$(mktemp -d)/tk-docs && git clone -q --depth 1 --filter=blob:none --sparse -b dev https://github.com/yuangezhizao/rknn-toolkit2.git "$T" && git -C "$T" sparse-checkout set tests/tools/docs`。
-- 改了 spec 或 plan 后，在本仓根目录运行 `python3 "$T"/tests/tools/docs/check-headings.py [文件…]`：不带参数时检查全部 spec 与 plan，有问题时逐行打印并退出 1。
-- 改写已有文档后运行 `python3 "$T"/tests/tools/docs/compare-tokens.py <改写前的提交> <文件…>`。
-- 两者都用系统 `python3` 运行，不要用本仓的 `.venv`（其中没有 markdown-it-py）；`check-headings.py` 还依赖 `python3-markdown-it`，本机缺失时 `sudo apt-get install -y python3-markdown-it`。
+- 改了 spec 或 plan 后，在仓库根目录运行 `python3 tests/tools/docs/check-headings.py [文件…]`：不带参数时检查全部 spec 与 plan，有问题时逐行打印并退出 1。
+- 修改检查器时再运行 `bash tests/tools/docs/check-samples.sh`，它是检查器的回归样例，全部符合时末行为「样例 N 个，不符合 0 个」。
+- `check-samples.sh` 的 `mk` 样例改写 [yuangezhizao/BOM-Ledger#1](https://github.com/yuangezhizao/BOM-Ledger/pull/1) 的 spec 与 plan，修改这两份文档中被替换的原文（如 `### Task 7：`、`**Q2. `）时同步调整样例。
+- 三个脚本与 `yuangezhizao/rknn_model_zoo` 仓 `dev` 的同名脚本相同（`check-samples.sh` 只差这两份文档），各仓规则相同；改规则时各仓一起改。
+- CI 的 `📝 文档检查` 运行 `check-headings.py` 与 `check-samples.sh`；`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
+- 都用系统 `python3` 运行，不要用本仓的 `.venv`（其中没有 markdown-it-py）；`check-headings.py` 依赖 `python3-markdown-it`（`.cursor/Dockerfile` 已安装），本机缺失时 `sudo apt-get install -y python3-markdown-it`。
