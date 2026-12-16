@@ -1,0 +1,41 @@
+name: 根 AGENTS.md 体积
+
+# 不放进 bom-ledger-ci.yml：那里 push 的 paths-ignore '**.md' 会让只改 AGENTS.md 的 dev 推送整个不触发；这里照常运行
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - AGENTS.md
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - AGENTS.md
+
+jobs:
+  agents-md-size:
+    name: 📏 检查根 AGENTS.md 的体积
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: 📤 检出根目录的文件（sparse）
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .
+
+      - name: 📏 检查根 AGENTS.md 的体积
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 根 AGENTS.md 在每个会话中整份加载，预算 8 KiB，与有体积检查的另外 4 个仓相同（rknn_model_zoo 仓放宽到 9 KiB，luckfox-pico 仓没有体积检查）；本仓的取舍见 docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md §3.8
+          limit=8192
+          size=$(wc -c < AGENTS.md)
+          echo "AGENTS.md: ${size} / ${limit} 字节"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error file=AGENTS.md::根 AGENTS.md ${size} 字节，超过 ${limit} 字节。按 https://github.com/yuangezhizao/luckfox_pico_lvgl_example/blob/11497f3d57d1e74eeade30a07e79a19c0f7f2369/docs/superpowers/specs/2026-11-01-lvgl-example-agents-md-slim-design.md §3.1 的放置原则把内容移到子目录 AGENTS.md 或代码注释"
+            exit 1
+          fi
