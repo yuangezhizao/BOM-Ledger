@@ -138,22 +138,17 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 
 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
 
+在本仓根目录运行（克隆见下一节）：
+
 ```bash
-mkdir -p ~/inventree-dev && cd ~/inventree-dev
-for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
-sed -i 's/^INVENTREE_TAG=.*/INVENTREE_TAG=1.7.6/' .env
-cat >> .env <<'ENV'
-INVENTREE_ADMIN_USER=admin
-INVENTREE_ADMIN_PASSWORD=dev-admin-pass
-INVENTREE_ADMIN_EMAIL=admin@example.com
-ENV
-docker compose run --rm inventree-server invoke update
-docker compose up -d
+bash scripts/inventree-dev.sh ~/inventree-dev
+(cd ~/inventree-dev && docker compose up -d)
 ```
 
+- 脚本从 InvenTree 的 1.7.6 标签下载官方的 `docker-compose.yml`、`.env`、`Caddyfile`，`.env` 锁定 `INVENTREE_TAG=1.7.6` 并写入开发用管理员账号，再拉取镜像、`invoke update` 初始化数据库；可以重复运行。Cloud Agent 的 `install` 与 CI 用的是同一个脚本。
 - 官方 `.env` 的站点地址是 `http://localhost`，由 Caddy 监听 80 端口，所以 API 地址就是 `http://localhost`。
-- 开发实例在 `.env` 里直接写管理员账号，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
-- 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再从 `invoke update` 重来。
+- 开发实例在 `.env` 里直接写管理员账号 `admin` / `dev-admin-pass`，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
+- 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再运行脚本。
 
 ### bom-ledger
 
