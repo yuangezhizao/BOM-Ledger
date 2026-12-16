@@ -1,0 +1,309 @@
+name: BOM-Ledger CI
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 北京每月 1 日 08:00（UTC 00:00）：依赖与 InvenTree 都已锁定，只为尽早发现外部变化（postgres:17 等前移的标签、Docker Hub、GitHub raw、runner 镜像）。
+    # 只跑 test，不发布：运行镜像的 FROM 锁定 digest、不装 apt 包，不需要靠月度重建吸收系统更新（docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md Q5）
+    - cron: '0 0 1 * *'
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    branches:
+      - dev
+
+concurrency:
+  # group 含事件名：pull_request、schedule 各自成组；dev 上的 push 与 workflow_dispatch 都会更新 :dev，共用一组依次运行，
+  # 以免较慢的旧 run 后推送、把 :dev 改回旧版本（publish-image 推送前还会与 dev 的最新提交比较，除 .md 外有差异时不动 :dev）。
+  # 只有 pull_request 取消同组正在运行的 run（不推送，取消安全）；其余不取消正在运行的 run：publish-image 先推送、下一步才签名，在两者之间被取消会留下没有签名的版本。
+  # 同组只保留一个等待中的 run，再有新 run 会替换并取消它（GitHub 默认的 queue: single）；dev 只接受合并、很少同时有多个 run，作者决定接受（spec Q12）
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'push' || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: 🧪 全部测试与运行镜像冒烟
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # 一次性实例的 compose 项目名来自官方 .env 的 COMPOSE_PROJECT_NAME=inventree
+      INVENTREE_NETWORK: inventree_default
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🐍 建 .venv 并安装开发依赖
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 用 runner 的系统 Python 3.12，与 README「开发」、.cursor/install.sh 相同，不用 actions/setup-python（PR1 spec Q8）
+          python3 --version
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check --quiet -e ".[dev]"
+          .venv/bin/pip list --disable-pip-version-check | grep -iE '^(bom-ledger|inventree|click|openpyxl|xlrd|requests|pytest|xlwt) '
+
+      - name: 🗄️ 起一次性 InvenTree
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker version --format 'Docker {{.Server.Version}}'
+          docker compose version
+          dir="${RUNNER_TEMP}/inventree-dev"
+          echo "INVENTREE_DIR=${dir}" >> "${GITHUB_ENV}"
+          s=$(date +%s)
+          # 与 README「开发」、.cursor/install.sh 共用同一个脚本；runner 上守护进程已运行
+          bash scripts/inventree-dev.sh "${dir}"
+          (cd "${dir}" && docker compose up -d --wait --wait-timeout 300 && docker compose ps)
+          echo "INVENTREE_SETUP_SECONDS=$(( $(date +%s) - s ))" >> "${GITHUB_ENV}"
+          # 先赋值再写入：命令替换写在 echo 的参数中时，失败不会触发 set -e
+          ver=$(curl -fsS http://localhost/api/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+          echo "INVENTREE_VERSION=${ver}" >> "${GITHUB_ENV}"
+
+      - name: 🔑 取 API 令牌
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 必须带唯一的 name：不带时只有第一次返回令牌（docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md §2.4）
+          resp=$(curl -sS -u admin:dev-admin-pass "http://localhost/api/user/token/?name=ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
+          # 取不到令牌时响应里没有令牌，可以原样打印；令牌必须是非空的单行字符串，否则在这里失败，不写进 GITHUB_ENV
+          token=$(printf '%s' "${resp}" | python3 -c 'import json,sys; t = json.load(sys.stdin).get("token"); assert isinstance(t, str) and t and not set(t) & set("\r\n"); print(t)' 2>/dev/null) \
+            || { echo "::error::取令牌失败，响应：${resp}"; exit 1; }
+          echo "::add-mask::${token}"
+          echo "INVENTREE_API_TOKEN=${token}" >> "${GITHUB_ENV}"
+
+      - name: 🧪 运行全部测试
+        shell: bash
+        env:
+          INVENTREE_API_HOST: http://localhost
+          BOM_LEDGER_TEST_INSTANCE: '1'
+        run: |
+          set -euo pipefail
+          # 集成测试在缺环境变量或实例异常时会 skipped，只看退出码会静默通过；用 JUnit XML 核对 skipped 为 0、集成测试都运行了
+          mapfile -t integ < <(.venv/bin/pytest --collect-only -q -m integration | grep '::')
+          echo "收集到 ${#integ[@]} 个集成测试"
+          [ "${#integ[@]}" -gt 0 ] || { echo "::error::没有收集到集成测试"; exit 1; }
+          junit="${RUNNER_TEMP}/junit.xml"
+          # 与根 AGENTS.md 的命令相同，另加 -rs 与 --junitxml
+          .venv/bin/pytest -q -W error::DeprecationWarning -rs --junitxml="${junit}"
+          python3 - "${junit}" "${#integ[@]}" <<'EOF'
+          import os, sys, xml.etree.ElementTree as ET
+          path, want = sys.argv[1], int(sys.argv[2])
+          root = ET.parse(path).getroot()
+          suite = root if root.tag == "testsuite" else root.find("testsuite")
+          total, skipped = int(suite.get("tests")), int(suite.get("skipped"))
+          ran = [c for c in suite.iter("testcase") if c.find("skipped") is None]
+          integ = sum(1 for c in ran if c.get("classname", "").startswith("tests.integration."))
+          print(f"共 {total} 个，skipped {skipped} 个，集成测试运行 {integ} 个（收集到 {want} 个）")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"TESTS_TOTAL={total}\nTESTS_INTEGRATION={integ}\n")
+          if skipped or integ < want:
+              print(f"::error::skipped {skipped} 个、集成测试运行 {integ}/{want} 个：集成测试没有全部运行")
+              sys.exit(1)
+          EOF
+
+      - name: 🐳 设置 Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: 🐳 构建运行镜像（不推送）
+        uses: docker/build-push-action@v7
+        with:
+          # 用检出的目录作构建上下文，根目录 .dockerignore 的白名单生效
+          context: .
+          load: true
+          push: false
+          tags: bom-ledger:ci
+          # 只在本机冒烟，不附带 provenance；层写入缓存，publish-image 从这里取
+          provenance: false
+          cache-from: type=gha,scope=runtime-image
+          cache-to: type=gha,mode=max,scope=runtime-image
+
+      - name: 🔥 运行镜像冒烟
+        shell: bash
+        env:
+          IMAGE: bom-ledger:ci
+        run: |
+          set -euo pipefail
+          # 运行镜像与 .venv 的安装方式、Python、入口与网络都不同，pytest 通过不能说明它可用（spec §2.6、Q4）
+          want="bom-ledger, version $(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          got=$(docker run --rm "${IMAGE}" --version)
+          echo "${got}"
+          [ "${got}" = "${want}" ] || { echo "::error::--version 为「${got}」，应为「${want}」"; exit 1; }
+          uid=$(docker run --rm --entrypoint id "${IMAGE}" -u)
+          [ "${uid}" = 1000 ] || { echo "::error::运行镜像的 uid 为 ${uid}，应为 1000"; exit 1; }
+          # 与 README「运行镜像」相同：加入实例的 compose 网络，直连 inventree-server:8000
+          run=(docker run --rm --network "${INVENTREE_NETWORK}" -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN)
+          out=$("${run[@]}" "${IMAGE}" setup)
+          echo "setup：${out}"
+          [[ "${out}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的输出不对"; exit 1; }
+          # 合成导出：一行已签收的订单，编号带 run 号，在同一实例上反复运行也是新订单（同 PR2 spec §4 的 V3）
+          d="${RUNNER_TEMP}/smoke"; rm -rf "${d}"; mkdir -p "${d}"
+          .venv/bin/python - "${d}/orders.xlsx" <<'EOF'
+          import os, sys, time
+          import openpyxl
+          from tests.conftest import ORDER_HEADER, order_row
+          run = os.environ.get("GITHUB_RUN_ID", str(time.time_ns())) + os.environ.get("GITHUB_RUN_ATTEMPT", "")
+          wb = openpyxl.Workbook()
+          wb.active.append(ORDER_HEADER)
+          wb.active.append(order_row(f"SO-SMOKE-{run}", "已发货", f"C9{run[-9:]}", "FOJAN(富捷)", "贴片电阻", "1kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1001TS", "0603", 10, 0.01))
+          wb.save(sys.argv[1])
+          EOF
+          for i in 1 2; do
+            out=$("${run[@]}" -v "${d}:/work:ro" "${IMAGE}" import-orders orders.xlsx)
+            echo "import-orders 第 ${i} 次：${out}"
+            if [ "${i}" = 1 ]; then w="订单行 1，新建零件 1，新建采购单 1，收货 1，更新状态 0，取消 0"; else w="订单行 1，新建零件 0，新建采购单 0，收货 0，更新状态 0，取消 0"; fi
+            [ "${out}" = "${w}" ] || { echo "::error::import-orders 第 ${i} 次的输出应为「${w}」"; exit 1; }
+          done
+          echo "SMOKE=passed" >> "${GITHUB_ENV}"
+
+      - name: 📋 实例日志（失败时）
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -z "${INVENTREE_DIR:-}" ] || ! cd "${INVENTREE_DIR}"; then echo "实例还没有准备"; exit 0; fi
+          docker compose ps -a
+          for s in $(docker compose ps -a --services); do
+            echo "::group::${s}"; docker compose logs --no-color --tail 200 "${s}"; echo "::endgroup::"
+          done
+
+      - name: 📝 写入 run 摘要
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### 🧪 全部测试与运行镜像冒烟"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| InvenTree | ${INVENTREE_VERSION:-未就绪} |"
+            echo "| 准备实例 | ${INVENTREE_SETUP_SECONDS:-—} 秒 |"
+            echo "| Docker / Compose | $(docker version --format '{{.Server.Version}}') / $(docker compose version --short) |"
+            echo "| runner | $(nproc) 核，$(free -g | awk '/^Mem:/ { print $2 }') GB |"
+            echo "| 测试 | ${TESTS_TOTAL:-—} 个，其中集成测试 ${TESTS_INTEGRATION:-—} 个 |"
+            echo "| 运行镜像冒烟 | ${SMOKE:-未通过或未运行} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  publish-image:
+    name: 🐳 发布运行镜像
+    needs: test
+    # 只在 dev 上发布（push 或手动触发）；PR 与 schedule 不发布（spec Q3）
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write       # actions/attest：Sigstore keyless 签名
+      attestations: write   # actions/attest：上传 attestation 到 GH API
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🏷️ 镜像名
+        shell: bash
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "IMAGE=ghcr.io/${OWNER,,}/bom-ledger" >> "${GITHUB_ENV}"
+
+      - name: 🧭 核对是否为 dev 的最新提交
+        id: head
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # :dev 随分支前移，但不能被较早的提交改回旧版本（如较早的手动触发排在新推送之后才运行）。
+          # 取 dev 的最新提交（公开仓库，匿名即可），与本次提交相比除 .md 外没有差异时才更新 :dev，否则只推 sha- tag。
+          # 只差 .md 的新提交因 push 的 paths-ignore 不触发 CI，运行镜像也不含 .md，这时仍更新 :dev，否则 :dev 会停在旧版本
+          git fetch -q --depth 1 "https://github.com/${REPO}.git" refs/heads/dev
+          head=$(git rev-parse FETCH_HEAD)
+          rc=0; git diff --quiet "${GITHUB_SHA}" FETCH_HEAD -- . ':(exclude)*.md' || rc=$?
+          case "${rc}" in
+            0) latest=true; [ "${head}" = "${GITHUB_SHA}" ] || echo "dev 的最新提交 ${head} 与本次提交只差 .md，照常更新 :dev" ;;
+            1) latest=false; echo "::warning::dev 的最新提交 ${head} 与本次提交 ${GITHUB_SHA} 除 .md 外有差异，只推 sha- tag，:dev 留给那次提交的 CI 更新" ;;
+            *) echo "::error::git diff 失败（退出码 ${rc}）"; exit 1 ;;
+          esac
+          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
+
+      - name: 🐳 设置 Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: 🔐 登录 GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🏷️ 标签与注解
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          # dev 随分支前移，只在本次提交与 dev 的最新提交除 .md 外没有差异时更新（spec Q11）；sha-<7 位> 每个提交一个，回退时用（spec Q3）；在同一提交上重跑会以新 digest 覆盖它，作者接受（spec Q13）。labels 中的 org.opencontainers.image.source 让首次推送的包关联本仓
+          tags: |
+            type=raw,value=dev,enable=${{ steps.head.outputs.latest == 'true' }}
+            type=sha,prefix=sha-,format=short
+
+      - name: 🐳 构建并推送
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # 层取自 test 的缓存，与冒烟过的是同一提交、同一缓存的构建
+          cache-from: type=gha,scope=runtime-image
+
+      - name: 🔍 核对 digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          # digest 取自构建步骤的输出，不按可变的 tag 再查询；缺失或格式不对时在签名前失败
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::非法 digest「${DIGEST}」"; exit 1; }
+          echo "${IMAGE}@${DIGEST}"
+
+      - name: 🔏 生成 build provenance attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: 📝 写入 run 摘要
+        shell: bash
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tags=""; while read -r t; do [ -z "${t}" ] || tags+="\`${t##*:}\` "; done <<<"${TAGS}"
+          {
+            echo "### 🐳 运行镜像"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 镜像 | \`${IMAGE}@${DIGEST}\` |"
+            echo "| tag | ${tags} |"
+            echo ""
+            echo "服务器上拉取（包公开，不用登录）与核对签名："
+            echo ""
+            echo "\`\`\`bash"
+            echo "docker pull ${IMAGE}@${DIGEST}"
+            echo "gh attestation verify oci://${IMAGE}@${DIGEST} --repo ${REPO} --source-ref refs/heads/dev --signer-workflow ${REPO}/.github/workflows/bom-ledger-ci.yml@refs/heads/dev"
+            echo "\`\`\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
