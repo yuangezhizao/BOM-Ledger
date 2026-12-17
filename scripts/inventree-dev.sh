@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+
+# Prepares the one-off InvenTree used for development and integration tests; shared by README「开发」, .cursor/install.sh and the CI test job.
+# Usage: bash scripts/inventree-dev.sh <instance directory>
+# Needs a running Docker daemon. Starting or stopping the daemon, `docker compose up` and file ownership are left to the caller, as each caller differs
+# (docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md §3.4).
+# Safe to rerun: on an initialised instance `invoke update` only runs empty migrations, and a running instance keeps serving.
+if [[ $# -ne 1 ]]; then
+  printf '%s\n' 'usage: bash scripts/inventree-dev.sh <instance directory>' >&2
+  exit 2
+fi
+inventree_dir=$1
+inventree_tag=1.7.6
+
+mkdir -p "$inventree_dir"
+cd "$inventree_dir"
+# Re-download when a file is missing or the tag changed: an incremental Build reruns install on the previous snapshot, where .env already exists.
+if [[ ! -e .env || ! -e docker-compose.yml || ! -e Caddyfile ]] || ! grep -Fqx "INVENTREE_TAG=${inventree_tag}" .env; then
+  # Download to .part files first so an interrupted run leaves no half-prepared instance behind.
+  for f in docker-compose.yml .env Caddyfile; do
+    curl --fail --location --proto "=https" --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 90 --output "$f.part" "https://raw.githubusercontent.com/inventree/InvenTree/${inventree_tag}/contrib/container/$f"
+  done
+  sed -i "s/^INVENTREE_TAG=.*/INVENTREE_TAG=${inventree_tag}/" .env.part
+  if ! grep -Fqx "INVENTREE_TAG=${inventree_tag}" .env.part; then
+    printf '%s\n' "inventree-dev: INVENTREE_TAG line not found in the downloaded .env" >&2
+    exit 1
+  fi
+  # Development-only admin, created on start; production uses `invoke superuser` (README「部署」).
+  printf '%s\n' 'INVENTREE_ADMIN_USER=admin' 'INVENTREE_ADMIN_PASSWORD=dev-admin-pass' 'INVENTREE_ADMIN_EMAIL=admin@example.com' >> .env.part
+  for f in docker-compose.yml Caddyfile .env; do
+    mv "$f.part" "$f"
+  done
+fi
+docker compose pull --quiet
+docker compose run --rm inventree-server invoke update

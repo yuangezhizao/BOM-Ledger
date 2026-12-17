@@ -1,0 +1,86 @@
+name: Cloud Agent 环境镜像
+
+# 参考仓的 build-image 用 .cursor/Dockerfile 构建 CI 镜像，顺带检查了它；本仓不构建 CI 镜像，在这里单独检查（docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md §3.9、Q6）。
+# 只证明 Dockerfile 能构建，不能代替草稿 Build：平台的 install、start 与快照只在 Environment Build 中运行（.cursor/AGENTS.md「验证」）
+on:
+  workflow_dispatch:
+  schedule:
+    # 北京每月 1 日 08:00：无缓存构建，尽早发现 apt 包、Docker 与 Tailscale 源的变化，对应参考仓 build-image 的月度重建
+    - cron: '0 0 1 * *'
+  push:
+    branches:
+      - dev
+    paths:
+      - .cursor/Dockerfile
+      - .github/workflows/cloud-env-image.yml
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - .cursor/Dockerfile
+      - .github/workflows/cloud-env-image.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 🐳 构建 .cursor/Dockerfile（不推送）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🐳 检查并构建
+        shell: bash
+        env:
+          NO_CACHE: ${{ github.event_name == 'schedule' }}
+        run: |
+          set -euo pipefail
+          # 构建上下文同 .cursor/environment.json 的 build.context（..，即仓库根目录）；根目录 .dockerignore 的白名单生效，Dockerfile 不 COPY 本仓的文件
+          docker build --check -f .cursor/Dockerfile .
+          args=(); [ "${NO_CACHE}" != true ] || args+=(--no-cache)
+          s=$(date +%s)
+          docker build "${args[@]}" -f .cursor/Dockerfile -t cloud-env:ci .
+          echo "BUILD_SECONDS=$(( $(date +%s) - s ))" >> "${GITHUB_ENV}"
+
+      - name: 🔍 核对镜像内容
+        shell: bash
+        env:
+          NO_CACHE: ${{ github.event_name == 'schedule' }}
+        run: |
+          set -euo pipefail
+          # 默认用户、Python 与 venv、Docker、ShellCheck、markdown-it-py：Cloud Agent 的 install 与根 AGENTS.md 的命令依赖它们。
+          # 每项先赋值再输出：命令替换写在 printf 的参数中时，失败不会触发 set -e。每行「项<TAB>值」，供 run 摘要的表格使用
+          docker run --rm cloud-env:ci bash -c '
+            set -euo pipefail
+            user=$(id -un); [ "${user}" = ubuntu ] || { echo "默认用户为 ${user}，应为 ubuntu" >&2; exit 1; }
+            py=$(python3 --version)
+            python3 -m venv /tmp/venv-check
+            md=$(python3 -c "import markdown_it; print(markdown_it.__version__)")
+            dk=$(docker --version)
+            cp=$(docker compose version)
+            sc=$(shellcheck --version | sed -n "s/^version: //p")
+            ts=$(tailscale version | head -1)
+            sudo -n true
+            printf "%s\t%s\n" 默认用户 "${user}" Python "${py}" "python3 -m venv" 可用 markdown-it-py "${md}" \
+              Docker "${dk}" Compose "${cp}" ShellCheck "${sc}" Tailscale "${ts}" "sudo -n" 可用
+          ' > "${RUNNER_TEMP}/image.tsv"
+          cat "${RUNNER_TEMP}/image.tsv"
+          if [ "${NO_CACHE}" = true ]; then cache=无缓存; else cache=使用缓存; fi
+          size=$(docker image inspect cloud-env:ci --format '{{.Size}}' | awk '{ printf "%.2f GB", $1 / 1e9 }')
+          {
+            echo "### 🐳 Cloud Agent 环境镜像"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 构建 | ${BUILD_SECONDS} 秒（${cache}） |"
+            echo "| 镜像大小 | ${size} |"
+            while IFS=$'\t' read -r k v; do echo "| ${k} | \`${v}\` |"; done < "${RUNNER_TEMP}/image.tsv"
+          } >> "${GITHUB_STEP_SUMMARY}"

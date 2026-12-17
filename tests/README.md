@@ -15,6 +15,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 ```
 
 - 第一次运行只跑单元测试，集成测试显示为 skipped；设置三个环境变量后，同一条命令连同集成测试一起运行。
+- CI 在 runner 上用 `scripts/inventree-dev.sh` 起一次性实例运行同一条命令，集成测试有一个 skipped 即失败（`.github/AGENTS.md`）。
 - 取令牌要带唯一的 `name`：不带时只有第一次返回令牌，之后返回 `["Token is not newly created."]`。
 - Cursor Cloud Agent 中实例已自动运行，地址同上（根目录的 `AGENTS.md`）；自建实例时 Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络可能不通（PR1 plan 附录 A.3）。
 - 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
@@ -34,7 +35,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_orders.py` | `orders_sync.py` |
 
-本表即登记处，新增测试文件时同步更新。
+本表即登记处，新增测试文件时同步更新。`tools/docs/` 下是文档检查脚本（`docs/superpowers/AGENTS.md`「检查」），文件名不以 `test_` 开头，pytest 不收集。
 
 公共代码：
 

@@ -65,14 +65,17 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 
 #### 运行镜像
 
-仓库根目录的 `Dockerfile` 构建只含 `bom-ledger` 的运行镜像。镜像的发布与分发随 CI 的 PR 补充，在那之前服务器上没有镜像，照旧在 Ubuntu 上运行。
+仓库根目录的 `Dockerfile` 构建只含 `bom-ledger` 的运行镜像。CI 在 `dev` 上测试通过后把它推到 GHCR 的公开包 `ghcr.io/yuangezhizao/bom-ledger`，匿名即可拉取：tag `dev` 随 `dev` 分支更新，`sha-<7 位提交号>` 对应一个提交，正常只在首次发布时写入。
 
 ```bash
-docker build -t bom-ledger .
+docker pull ghcr.io/yuangezhizao/bom-ledger:dev
 cd <订单导出所在目录>
-docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN -v "$PWD:/work:ro" bom-ledger import-orders *.xls
+docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN -v "$PWD:/work:ro" ghcr.io/yuangezhizao/bom-ledger:dev import-orders *.xls
 ```
 
+- 回退或固定版本：拉取 `:sha-<7 位提交号>`，或按 CI run 摘要中的 digest 拉取 `@sha256:…`。在同一提交上重跑发布会用同一份源码的新构建覆盖 `sha-` tag，需要逐字节固定时按 digest 拉取。
+- 核对镜像由本仓 `dev` 上的 CI 构建（可选，要装 `gh` 并登录）：`gh attestation verify oci://ghcr.io/yuangezhizao/bom-ledger:dev --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`。
+- 本地构建（开发用）：`docker build -t bom-ledger .`，运行时把镜像名换成 `bom-ledger`。
 - 在 InvenTree 所在的机器上运行：容器加入 InvenTree compose 的默认网络 `inventree_default`，直连 server，令牌不经公网传输。
 - 先在宿主机设置环境变量 `INVENTREE_API_TOKEN`；`-e` 只写变量名，令牌不出现在命令行中。
 - 导出文件以只读方式挂到容器的 `/work`，`*.xls` 由宿主机的 shell 展开为文件名，所以要在导出所在目录运行。
@@ -138,22 +141,17 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 
 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
 
+在本仓根目录运行（克隆见下一节）：
+
 ```bash
-mkdir -p ~/inventree-dev && cd ~/inventree-dev
-for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
-sed -i 's/^INVENTREE_TAG=.*/INVENTREE_TAG=1.7.6/' .env
-cat >> .env <<'ENV'
-INVENTREE_ADMIN_USER=admin
-INVENTREE_ADMIN_PASSWORD=dev-admin-pass
-INVENTREE_ADMIN_EMAIL=admin@example.com
-ENV
-docker compose run --rm inventree-server invoke update
-docker compose up -d
+bash scripts/inventree-dev.sh ~/inventree-dev
+(cd ~/inventree-dev && docker compose up -d)
 ```
 
+- 脚本从 InvenTree 的 1.7.6 标签下载官方的 `docker-compose.yml`、`.env`、`Caddyfile`，`.env` 锁定 `INVENTREE_TAG=1.7.6` 并写入开发用管理员账号，再拉取镜像、`invoke update` 初始化数据库；可以重复运行。Cloud Agent 的 `install` 与 CI 用的是同一个脚本。
 - 官方 `.env` 的站点地址是 `http://localhost`，由 Caddy 监听 80 端口，所以 API 地址就是 `http://localhost`。
-- 开发实例在 `.env` 里直接写管理员账号，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
-- 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再从 `invoke update` 重来。
+- 开发实例在 `.env` 里直接写管理员账号 `admin` / `dev-admin-pass`，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
+- 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再运行脚本。
 
 ### bom-ledger
 
@@ -163,4 +161,4 @@ git clone git@github.com:yuangezhizao/BOM-Ledger.git && cd BOM-Ledger
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 ```
 
-运行测试、测试的目录与新增约定见 `tests/README.md`。Cursor Cloud Agent 中 `.venv` 与一次性实例已就绪，运行测试的命令见根目录的 `AGENTS.md`。
+运行测试、测试的目录与新增约定见 `tests/README.md`。Cursor Cloud Agent 中 `.venv` 与一次性实例已就绪，运行测试的命令见根目录的 `AGENTS.md`。GitHub Actions 在每个指向 `dev` 的 PR 上用同样的一次性实例运行全部测试（`.github/AGENTS.md`）。
