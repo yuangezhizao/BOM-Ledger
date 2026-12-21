@@ -130,4 +130,9 @@ install -d -m 0755 -o root -g root /run/sshd
 ss -H -ltn | awk '$4 == "0.0.0.0:22" { found=1 } END { exit !found }'
 trap - EXIT
 printf '%s\n' 'sshd: listening on 0.0.0.0:22'
+
+# The test instance keeps serving localhost and MagicDNS names if this fails, so only warn.
+if ! bash "$(dirname "$0")/inventree-tailscale.sh"; then
+  printf '%s\n' 'inventree-tailscale: failed; Tailscale IP and short name will not open the InvenTree web UI' >&2
+fi
 printf '%s\n' 'start: complete'

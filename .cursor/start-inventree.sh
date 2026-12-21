@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-# Runs before .cursor/start.sh (joined with ';' in environment.json), so a Tailscale failure never takes the test instance down with it.
-# Safe to rerun: a forked Agent reruns start while the daemon and containers are still up.
+# 在 .cursor/start.sh 之前运行（environment.json 中以 ; 连接），Tailscale 失败不会连带一次性实例起不来。
+# 可以重复运行：fork 出的 Agent 会在守护进程与容器仍在运行时重跑 start。
 inventree_dir=/home/ubuntu/inventree-dev
 
-# service docker start exits 1 when the daemon is already up.
+# 守护进程已在运行时 service docker start 返回 1，所以只在需要时启动。
 if ! docker info >/dev/null 2>&1; then
   service docker start
 fi
@@ -24,6 +24,8 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 printf '%s\n' "docker: ready $(docker version --format '{{.Server.Version}}')"
 
+# 在 compose up 之前写入覆盖，start.sh 失败时 MagicDNS 全名仍可用；IP 与短名由 start.sh 随后追加。
+bash "$(dirname "$0")/inventree-tailscale.sh" --static
 cd "$inventree_dir"
 docker compose up -d --wait --wait-timeout 300
 docker compose ps
