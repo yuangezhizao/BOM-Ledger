@@ -5,7 +5,7 @@ import pytest
 import xlwt
 
 from bom_ledger.lcsc_orders import CANCELLED, read_order_file, read_order_files
-from tests.conftest import ORDER_HEADER, order_row
+from tests.conftest import ORDER_HEADER, fee_row, order_row
 
 SIGNED_AT = "2026/10/10 11:13"
 
@@ -134,3 +134,63 @@ def test_overlapping_exports_with_equal_progress_take_the_later_file(make_order_
     second = make_order_file("second.xlsx", _line("开始打包"))
     assert [line.status for line in read_order_files([first, second])] == ["开始打包"]
     assert [line.status for line in read_order_files([second, first])] == ["立创商城处理中"]
+
+
+def test_fee_row_is_freight_of_the_order_just_before_it(order_file):
+    lines = read_order_file(order_file)
+    assert {line.order_no: line.freight for line in lines} == {"SO-T1": Decimal(3), "SO-T2": 0, "SO-T3": 0}
+    assert all(isinstance(line.freight, Decimal) for line in lines)
+
+
+def test_new_columns_are_read_as_text(make_order_file):
+    row = (*_line("已发货", SIGNED_AT),)
+    path = make_order_file("cols.xlsx", row)
+    wb = openpyxl.load_workbook(path)
+    values = {"商品单位": "个", "小计金额（人民币含税）": 1, "发货日期": "2026/10/08 15:27", "快递公司": "顺丰微小件",
+              "快递单号": "SF0000000000001", "发票号": "26957000000211217591", "开票时间": "2026/10/20 10:00", "bom标识": "运费已退"}
+    for title, value in values.items():
+        wb.active.cell(3, ORDER_HEADER.index(title) + 1, value)
+    wb.save(path)
+    [line] = read_order_file(path)
+    assert (line.unit, line.subtotal, line.shipped_at, line.courier, line.tracking_no, line.invoiced_at, line.bom_tag) == (
+        "个", "1", "2026/10/08 15:27", "顺丰微小件", "SF0000000000001", "2026/10/20 10:00", "运费已退")
+    assert line.invoice_no == "26957000000211217591"
+
+
+def test_paid_amount_column_wins_for_fee_rows(tmp_path):
+    header = [*ORDER_HEADER, "实付金额"]
+    item = order_row("SO-T7", "已发货", "C88000000007", "B", "C", "N", "M", "0603", 10, 0.1) + [1.0]
+    path = _sheet(tmp_path / "paid.xlsx", [None, "￥1"], header, item, fee_row(2, header, column="实付金额"))
+    assert [line.freight for line in read_order_file(path)] == [Decimal(2)]
+
+
+def test_fee_rows_of_one_order_add_up(tmp_path):
+    item = order_row("SO-T7", "已发货", "C88000000007", "B", "C", "N", "M", "0603", 10, 0.1)
+    path = _sheet(tmp_path / "two-fees.xlsx", [None, "￥1"], ORDER_HEADER, item, fee_row(1), fee_row(0.5))
+    assert [line.freight for line in read_order_file(path)] == [Decimal("1.5")]
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        pytest.param([fee_row(1)], "出现在第一个商品行之前", id="fee-before-items"),
+        pytest.param(["item", fee_row(None)], "没有非负的金额", id="fee-without-amount"),
+        pytest.param(["item", fee_row(1, name="价外费用（包装费）")], "不是已知的费用行", id="unknown-fee"),
+    ],
+)
+def test_bad_fee_rows_name_the_file(tmp_path, rows, message):
+    item = order_row("SO-T7", "已发货", "C88000000007", "B", "C", "N", "M", "0603", 10, 0.1)
+    rows = [item if r == "item" else r for r in rows]
+    path = _sheet(tmp_path / "bad-fee.xlsx", [None, "￥1"], ORDER_HEADER, *rows)
+    with pytest.raises(ValueError, match=rf"bad-fee\.xlsx：.*{message}"):
+        read_order_file(path)
+
+
+def test_overlapping_exports_keep_the_freight_of_the_chosen_file(make_order_file, tmp_path):
+    item = order_row("SO-T7", "已发货", "C88000000007", "B", "C", "N", "M", "0603", 10, 0.1, None)
+    charged = _sheet(tmp_path / "charged.xlsx", [None, "￥1"], ORDER_HEADER, item, fee_row(9))
+    signed = order_row("SO-T7", "已发货", "C88000000007", "B", "C", "N", "M", "0603", 10, 0.1, SIGNED_AT)
+    refunded = _sheet(tmp_path / "refunded.xlsx", [None, "￥1"], ORDER_HEADER, signed)
+    for paths in ([charged, refunded], [refunded, charged]):
+        [line] = read_order_files(paths)
+        assert (line.received_at, line.freight) == (SIGNED_AT, 0)

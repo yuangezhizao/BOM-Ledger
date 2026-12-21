@@ -1,5 +1,5 @@
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from bom_ledger.sheets import blank, read_rows
 
 SHIPPED = "已发货"
 CANCELLED = "已取消"
+FREIGHT_NAME = "价外费用（配送费）"
 _COLUMNS = {
     "order_no": "订单编号",
     "status": "订单状态",
@@ -20,7 +21,17 @@ _COLUMNS = {
     "quantity": "订购数量",
     "unit_price": "单价（人民币含税）",
     "received_at": "签收日期",
+    "unit": "商品单位",
+    "subtotal": "小计金额（人民币含税）",
+    "shipped_at": "发货日期",
+    "courier": "快递公司",
+    "tracking_no": "快递单号",
+    "invoice_no": "发票号",
+    "invoiced_at": "开票时间",
+    "bom_tag": "bom标识",
 }
+# 费用行的金额：2026-12 起的导出写在「实付金额」，没有这一列的旧导出取「小计金额」（spec 2026-12-21 §2.2）。
+_PAID = "实付金额"
 
 
 @dataclass(frozen=True)
@@ -37,6 +48,16 @@ class OrderLine:
     quantity: int
     unit_price: Decimal
     received_at: str | None
+    unit: str = ""
+    subtotal: str = ""
+    shipped_at: str = ""
+    courier: str = ""
+    tracking_no: str = ""
+    invoice_no: str = ""
+    invoiced_at: str = ""
+    bom_tag: str = ""
+    freight: Decimal = Decimal(0)
+    """所属订单在同一份导出中的运费（费用行之和）；同一订单的各行相同。"""
 
 
 def _number(value) -> Decimal | None:
@@ -48,7 +69,10 @@ def _number(value) -> Decimal | None:
 
 
 def read_order_file(path: Path) -> list[OrderLine]:
-    """解析一份立创「物料明细对账单」导出：表头行含订单编号；丢弃合计行与费用行（无商品编号），已取消的订单保留给导入时取消采购单；明细行缺订单编号或订单状态、订购数量不是正整数或单价不是非负数时报错。"""
+    """解析一份立创「物料明细对账单」导出：表头行含订单编号；丢弃合计行，已取消的订单保留给导入时取消采购单；明细行缺订单编号或订单状态、订购数量不是正整数或单价不是非负数时报错。
+
+    费用行没有订单编号与商品编号，紧跟在所属订单的商品行之后，按位置归属，金额记入该订单各行的 freight（spec 2026-12-21 §2.2、§3.3）。
+    """
     rows = read_rows(path)
     header_index = next(
         (i for i, row in enumerate(rows[:10]) if "订单编号" in [str(c).strip() for c in row if c is not None]), None
@@ -60,10 +84,15 @@ def read_order_file(path: Path) -> list[OrderLine]:
     if missing:
         raise ValueError(f"{path}：表头行缺少列 {'、'.join(missing)}")
     col = {key: header.index(title) for key, title in _COLUMNS.items()}
-    lines = []
+    paid_col = header.index(_PAID) if _PAID in header else None
+    lines: list[OrderLine] = []
+    freight: Counter[str] = Counter()
     for row in rows[header_index + 1 :]:
         cell = {key: row[i] if i < len(row) else None for key, i in col.items()}
         if blank(cell["c_code"]):
+            if not blank(cell["name"]):
+                order_no, amount = _fee(path, row, cell, paid_col, lines)
+                freight[order_no] += amount
             continue
         text = {key: _text(value) for key, value in cell.items()}
         missing = [_COLUMNS[key] for key in ("order_no", "status") if not text[key]]
@@ -86,13 +115,39 @@ def read_order_file(path: Path) -> list[OrderLine]:
                 quantity=int(quantity),
                 unit_price=unit_price,
                 received_at=text["received_at"] or None,
+                unit=text["unit"],
+                subtotal=text["subtotal"],
+                shipped_at=text["shipped_at"],
+                courier=text["courier"],
+                tracking_no=text["tracking_no"],
+                invoice_no=text["invoice_no"],
+                invoiced_at=text["invoiced_at"],
+                bom_tag=text["bom_tag"],
             )
         )
-    return lines
+    return [replace(line, freight=freight.get(line.order_no, Decimal(0))) for line in lines]
+
+
+def _fee(path: Path, row: list, cell: dict, paid_col: int | None, lines: list[OrderLine]) -> tuple[str, Decimal]:
+    name = _text(cell["name"])
+    if name != FREIGHT_NAME:
+        raise ValueError(f"{path}：没有商品编号的行「{name}」不是已知的费用行（{FREIGHT_NAME}）")
+    if not lines:
+        raise ValueError(f"{path}：{FREIGHT_NAME}行出现在第一个商品行之前，无法归属到订单")
+    paid = row[paid_col] if paid_col is not None and paid_col < len(row) else None
+    amount = _number(cell["subtotal"] if blank(paid) else paid)
+    if amount is None or amount < 0:
+        raise ValueError(f"{path}：订单 {lines[-1].order_no} 的{FREIGHT_NAME}行没有非负的金额")
+    return lines[-1].order_no, amount
 
 
 def _text(value) -> str:
-    return "" if blank(value) else str(value).strip()
+    """单元格的文本；整数值的浮点数（如 xlrd 读出的 100.0）写成整数。"""
+    if blank(value):
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
 
 
 def read_order_files(paths: list[Path]) -> list[OrderLine]:
