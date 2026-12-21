@@ -133,13 +133,14 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
 
     first = sync_orders(client, basics, export("placed.xlsx"))
     assert (first.orders_created, first.freight_written) == (1, 1)
-    assert po()["start_date"] == "2026-09-04"
+    assert (po()["start_date"], po()["description"]) == ("2026-09-04", "2026/09/04 23:39")
     assert extras() == [("运费", "", 9.0)]
     part = client.find_one("part/", "IPN", c_code, IPN=c_code)
     [mp] = client.list("company/part/manufacturer/", part=part["pk"])
     assert (mp["MPN"], client.get(f"company/{mp['manufacturer']}/")["name"]) == ("FRC0603F1002TS", "FOJAN(富捷)")
     supplier_part = client.find_one("company/part/", "SKU", c_code, supplier=basics.lcsc)
     assert supplier_part["manufacturer_part"] == mp["pk"]
+    assert not supplier_part["description"]
     package = {p["template_detail"]["name"]: p["data"] for p in client.list("parameter/", model_type="part.part") if p["model_id"] == part["pk"]}
     assert package == {"封装": "0603"}
 

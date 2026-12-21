@@ -254,6 +254,7 @@ def test_new_parts_get_a_manufacturer_part_and_a_package_parameter(inv):
     assert parts["C3"] not in mps
     supplier = {sp["SKU"]: sp["manufacturer_part"] for sp in inv.rows["company/part/"]}
     assert supplier == {"C1": mps[parts["C1"]]["pk"], "C2": mps[parts["C2"]]["pk"], "C3": None}
+    assert all("description" not in sp for sp in inv.rows["company/part/"])
     [template] = [t for t in inv.rows["parameter/template/"] if t["model_type"] == "part.part"]
     assert template["name"] == "封装"
     package = {p["model_id"]: p["data"] for p in inv.rows["parameter/"] if p["template"] == template["pk"]}
@@ -271,7 +272,7 @@ def test_existing_part_without_a_supplier_part_reuses_its_manufacturer_part(inv)
 def test_order_details_become_parameters_and_a_start_date(inv):
     details = dict(shipped_at="2026/11/28 15:00", courier="顺丰微小件", tracking_no="SF0001", invoice_no="", bom_tag="运费已退")
     sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, **details)])
-    assert inv.po("SO-A")["start_date"] == "2026-11-27"
+    assert (inv.po("SO-A")["start_date"], inv.po("SO-A")["description"]) == ("2026-11-27", "2026/11/27 11:11")
     assert inv.params("SO-A") == {"下单时间": "2026/11/27 11:11", "发货日期": "2026/11/28 15:00", "快递公司": "顺丰微小件",
                                   "快递单号": "SF0001", "签收日期": SIGNED, "bom标识": "运费已退"}
     assert inv.po("SO-A")["batches"] == {"SO-A"}

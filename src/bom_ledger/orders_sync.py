@@ -77,7 +77,6 @@ def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], re
             "supplier": basics.lcsc,
             "SKU": line.c_code,
             "link": f"https://so.szlcsc.com/global.html?k={line.c_code}",
-            "description": f"{line.brand} {line.model} {line.package}"[:250],
             "pack_quantity": "1",
             "manufacturer_part": ensure_manufacturer_part(client, manufacturers, parts[line.c_code], line, created),
         })["pk"]
@@ -240,7 +239,8 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
             po = client.post("order/po/", {
                 "supplier": basics.lcsc,
                 "supplier_reference": order_no,
-                "description": f"立创商城订单 {order_no}（下单 {order_lines[0].ordered_at}）",
+                # 供应商与订单编号已在 supplier、supplier_reference，描述只写列表中看不到的下单时间（spec 2026-12-21 Q11）。
+                "description": order_lines[0].ordered_at[:250],
                 "order_currency": "CNY",
                 "start_date": order_date(order_lines[0].ordered_at),
             })
