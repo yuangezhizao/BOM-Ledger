@@ -19,7 +19,7 @@
 
 ## 运行镜像
 
-- **冒烟**：`test` 在测试之后构建根目录 `Dockerfile`（`load`、不推送、写入 gha 缓存），对同一实例检查 `--version` 与 `pyproject.toml` 相同、uid 为 1000，再加入 `inventree_default` 网络运行 `setup` 与合成导出的 `import-orders`（第一次建 1 个零件与采购单并收货，第二次除订单行外都是 0）。运行镜像与 `.venv` 的安装方式、Python、入口与网络都不同，pytest 通过不能代替它（spec §2.6）。
+- **冒烟**：`test` 在测试之后构建根目录 `Dockerfile`（`load`、不推送、写入 gha 缓存），对同一实例检查 `--version` 与 `pyproject.toml` 相同、uid 为 1000，再加入 `inventree_default` 网络运行 `setup` 与合成导出的 `import-orders`（第一次建 1 个零件与采购单并收货、写入下单时间与签收日期 2 个参数，第二次除订单行外都是 0）。运行镜像与 `.venv` 的安装方式、Python、入口与网络都不同，pytest 通过不能代替它（spec §2.6）。
 - **合成导出**：用 `tests/conftest.py` 的 `ORDER_HEADER` 与 `order_row()` 生成，改这两个夹具时冒烟也受影响。
 - **发布**（`publish-image`）：只在 `dev` 上的 `push` 或手动触发时运行，`needs: test`；推送 `ghcr.io/<owner>/bom-ledger` 的 `dev`（随 `dev` 前移）与 `sha-<7 位>`（每个提交一个），层取自 `test` 的缓存。在同一提交上重跑或手动触发会以新的 digest 覆盖该提交的 `sha-` tag：`metadata-action` 把运行时间写进 `org.opencontainers.image.created`，provenance 中也有 run 号；作者接受（spec Q13），被覆盖的旧镜像仍可按 digest 拉取。推送前取 `dev` 的最新提交，与本次提交相比除 `.md` 外有差异时只推 `sha-`、不动 `:dev`（较早的手动触发可能排在新推送之后才运行）；只差 `.md` 时照常更新，因为那类提交不触发 CI。只推 `sha-` 时镜像照常推送并签名，只是 `:dev` 不变，日志中有一条 `::warning::`；两种结果的区别见 spec §3.5。`packages: write` 与签名的权限只给这个 job。
 - **签名**：`actions/attest` 为推送的 digest 生成签名的 build provenance（构建来源证明）并推到 GHCR。它与 `docker/build-push-action` 默认附在镜像上的 BuildKit provenance（公开仓库为 `mode=max`，未签名的构建记录）是两回事，核对来源以前者为准。本仓不复用 GHCR 中的镜像，没有参考仓的 dest-lock；签名给服务器核对：`gh attestation verify oci://ghcr.io/<owner>/bom-ledger@<digest> --repo <owner>/BOM-Ledger --source-ref refs/heads/dev --signer-workflow <owner>/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`，run 摘要中有完整命令。

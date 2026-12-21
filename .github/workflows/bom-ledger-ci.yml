@@ -157,7 +157,7 @@ jobs:
           for i in 1 2; do
             out=$("${run[@]}" -v "${d}:/work:ro" "${IMAGE}" import-orders orders.xlsx)
             echo "import-orders 第 ${i} 次：${out}"
-            if [ "${i}" = 1 ]; then w="订单行 1，新建零件 1，新建采购单 1，收货 1，更新状态 0，取消 0"; else w="订单行 1，新建零件 0，新建采购单 0，收货 0，更新状态 0，取消 0"; fi
+            if [ "${i}" = 1 ]; then w="订单行 1，新建零件 1，新建采购单 1，收货 1，更新状态 0，取消 0，写入参数 2，写入运费 0"; else w="订单行 1，新建零件 0，新建采购单 0，收货 0，更新状态 0，取消 0，写入参数 0，写入运费 0"; fi
             [ "${out}" = "${w}" ] || { echo "::error::import-orders 第 ${i} 次的输出应为「${w}」"; exit 1; }
           done
           echo "SMOKE=passed" >> "${GITHUB_ENV}"

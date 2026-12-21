@@ -45,4 +45,8 @@ def import_orders(files):
     lines = read_order_files(list(files))
     client = _client()
     r = sync_orders(client, ensure_basics(client), lines)
-    click.echo(f"订单行 {r.lines}，新建零件 {r.parts_created}，新建采购单 {r.orders_created}，收货 {r.orders_received}，更新状态 {r.states_updated}，取消 {r.orders_cancelled}")
+    click.echo(
+        f"订单行 {r.lines}，新建零件 {r.parts_created}，新建采购单 {r.orders_created}，收货 {r.orders_received}，"
+        f"更新状态 {r.states_updated}，取消 {r.orders_cancelled}，写入参数 {r.parameters_written}，写入运费 {r.freight_written}"
+    )
+

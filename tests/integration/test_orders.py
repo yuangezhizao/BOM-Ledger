@@ -1,10 +1,12 @@
 import uuid
 
+import openpyxl
 import pytest
 
 from bom_ledger.inventree_client import InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, read_order_file
-from bom_ledger.orders_sync import IN_TRANSIT, PENDING, sync_orders
+from tests.conftest import ORDER_HEADER, fee_row, order_row
+from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PO_MODEL, sync_orders
 
 pytestmark = pytest.mark.integration
 
@@ -14,6 +16,7 @@ def test_orders_import_is_idempotent(client, basics, order_file):
     sync_orders(client, basics, lines)
     again = sync_orders(client, basics, lines)
     assert (again.parts_created, again.orders_created, again.orders_received, again.states_updated) == (0, 0, 0, 0)
+    assert (again.parameters_written, again.freight_written) == (0, 0)
     shipped = client.find_one("order/po/", "supplier_reference", "SO-T1", supplier=basics.lcsc)
     processing = client.find_one("order/po/", "supplier_reference", "SO-T2", supplier=basics.lcsc)
     assert shipped["status"] == 30
@@ -99,3 +102,63 @@ def test_custom_states_follow_the_lcsc_status_and_cancellation(client, basics, m
     assert sync(CANCELLED).orders_cancelled == 1
     assert (po()["status"], po()["status_custom_key"]) == (40, None)
     assert sync(CANCELLED).orders_cancelled == 0
+
+
+def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_path):
+    """制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货（spec 2026-12-21 Q2–Q4）。"""
+    run = uuid.uuid4().int % 10**9
+    order_no, c_code, tracking = f"SO-F{run}", f"C94{run:09d}1", f"JDVC{run:09d}"
+
+    def export(name, received=None, freight=9, **extra):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append([None, "￥1"])
+        ws.append(ORDER_HEADER)
+        ws.append(order_row(order_no, "已发货" if extra else "立创商城处理中", c_code, "FOJAN(富捷)", "贴片电阻",
+                            "10kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1002TS", "0603", 50, 0.008, received, **extra))
+        if freight:
+            ws.append(fee_row(freight))
+        wb.save(tmp_path / name)
+        return read_order_file(tmp_path / name)
+
+    def po():
+        return client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
+
+    def extras():
+        return [(e["reference"], e["description"], float(e["price"])) for e in client.list("order/po-extra-line/", order=po()["pk"])]
+
+    def params():
+        names = {t["pk"]: t["name"] for t in client.list("parameter/template/", model_type=PO_MODEL)}
+        return {names[p["template"]]: p["data"] for p in client.list("parameter/", model_type=PO_MODEL) if p["model_id"] == po()["pk"]}
+
+    first = sync_orders(client, basics, export("placed.xlsx"))
+    assert (first.orders_created, first.freight_written) == (1, 1)
+    assert po()["start_date"] == "2026-09-04"
+    assert extras() == [("运费", "", 9.0)]
+    part = client.find_one("part/", "IPN", c_code, IPN=c_code)
+    [mp] = client.list("company/part/manufacturer/", part=part["pk"])
+    assert (mp["MPN"], client.get(f"company/{mp['manufacturer']}/")["name"]) == ("FRC0603F1002TS", "FOJAN(富捷)")
+    supplier_part = client.find_one("company/part/", "SKU", c_code, supplier=basics.lcsc)
+    assert supplier_part["manufacturer_part"] == mp["pk"]
+    package = {p["template_detail"]["name"]: p["data"] for p in client.list("parameter/", model_type="part.part") if p["model_id"] == part["pk"]}
+    assert package == {"封装": "0603"}
+
+    shipped = sync_orders(client, basics, export("shipped.xlsx", 快递单号=tracking, 发货日期="2026/09/05 10:00"))
+    assert (shipped.freight_written, shipped.parameters_written) == (1, 2)
+    assert extras() == [("运费", f"快递单号 {tracking}", 9.0)]
+    # 运费与参数的比对依赖真实 API 返回的数值与文本格式，同一份导出再导入不应写入。
+    again = sync_orders(client, basics, export("shipped-again.xlsx", 快递单号=tracking, 发货日期="2026/09/05 10:00"))
+    assert (again.freight_written, again.parameters_written) == (0, 0)
+
+    signed = sync_orders(client, basics, export("signed.xlsx", "2026/09/07 09:00", freight=0, 快递单号=tracking, 发货日期="2026/09/05 10:00"))
+    assert (signed.orders_received, signed.freight_written) == (1, 1)
+    assert extras() == []
+    assert po()["status"] == 30
+    assert {i["batch"] for i in client.list("stock/", purchase_order=po()["pk"])} == {order_no}
+    assert params() == {"下单时间": "2026/09/04 23:39", "发货日期": "2026/09/05 10:00", "快递单号": tracking, "签收日期": "2026/09/07 09:00"}
+
+    late = sync_orders(client, basics, export("late.xlsx", "2026/09/07 09:00", 快递单号=tracking, 发票号="2695"))
+    assert (late.freight_written, late.parameters_written) == (0, 1)
+    assert params()["发票号"] == "2695"
+    again = sync_orders(client, basics, export("late-again.xlsx", "2026/09/07 09:00", 快递单号=tracking, 发票号="2695"))
+    assert (again.freight_written, again.parameters_written) == (0, 0)
