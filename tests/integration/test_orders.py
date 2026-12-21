@@ -21,9 +21,9 @@ def test_orders_import_is_idempotent(client, basics, order_file):
     states = {s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")}
     assert processing["status"] == 20
     assert processing["status_custom_key"] == states["立创商城处理中"]
-    part = client.find_one("part/", "IPN", "C8800001", IPN="C8800001")
+    part = client.find_one("part/", "IPN", "C88000000001", IPN="C88000000001")
     assert part["description"].startswith("1kΩ")
-    assert client.find_one("company/part/", "SKU", "C8800001", supplier=basics.lcsc) is not None
+    assert client.find_one("company/part/", "SKU", "C88000000001", supplier=basics.lcsc) is not None
     assert client.find_one("order/po/", "supplier_reference", "SO-T3", supplier=basics.lcsc) is None
 
 

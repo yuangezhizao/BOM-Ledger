@@ -28,7 +28,7 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 .venv/bin/pytest -q -W error::DeprecationWarning
 ```
 
-- 测试的目录、分类与新增约定见 [`tests/README.md`](tests/README.md)。
+- 测试的目录、分类与新增约定见 [`tests/README.md`](tests/README.md)。一次性实例导入了真实订单后，集成测试会报错停止，改看 CI。
 - 新增或修改 shell 脚本先跑 `shellcheck -x -P SCRIPTDIR <脚本>`，要求 0 条（含 style 级）。
 - 改了 spec 或 plan 跑 `python3 tests/tools/docs/check-headings.py`（[`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「检查」，CI 同样检查）；改了 `.cursor/` 或 `scripts/inventree-dev.sh` 按 `.cursor/AGENTS.md`「验证」一条验证。plan 另有要求时以 plan 为准。
 - CI 在指向 `dev` 的 PR 每次推送、`dev` 上不只改 `.md` 的推送、每月定时与手动触发时运行全部测试，集成测试必须全部运行、不能 skipped；`dev` 上通过后发布运行镜像。同一 PR 的新推送会取消正在运行的 CI，只改文档的修订尽量攒到一起推送。

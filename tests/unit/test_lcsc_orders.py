@@ -19,7 +19,7 @@ def _sheet(path, *rows):
 
 
 def test_missing_header_row_names_the_file(tmp_path):
-    path = _sheet(tmp_path / "not-an-order-export.xlsx", ["合计", "￥9.99"], ["C8800001", 10])
+    path = _sheet(tmp_path / "not-an-order-export.xlsx", ["合计", "￥9.99"], ["C88000000001", 10])
     with pytest.raises(ValueError, match=r"not-an-order-export\.xlsx：前 10 行中没有含「订单编号」的表头行"):
         read_order_file(path)
 
@@ -32,7 +32,7 @@ def test_missing_column_names_the_file(tmp_path):
 
 def test_reads_item_rows_and_drops_total_and_fee_rows(order_file):
     lines = read_order_file(order_file)
-    assert [line.c_code for line in lines] == ["C8800001", "C8800002", "C8800003", "C8800004"]
+    assert [line.c_code for line in lines] == ["C88000000001", "C88000000002", "C88000000003", "C88000000004"]
     first = lines[0]
     assert (first.order_no, first.status, first.ordered_at) == ("SO-T1", "已发货", "2026/09/04 23:39")
     assert (first.brand, first.category, first.model, first.package) == ("FOJAN(富捷)", "贴片电阻", "FRC0603F1001TS", "0603")
@@ -57,11 +57,11 @@ def test_xls_export_reads_the_same_as_xlsx(order_file, tmp_path):
 
 
 def test_ragged_short_row_reads_missing_trailing_cells_as_empty(tmp_path, monkeypatch):
-    row = order_row("SO-T5", "开始打包", "C8800005", "B", "C", "N", 0, "0603", 10, 0.1)
+    row = order_row("SO-T5", "开始打包", "C88000000005", "B", "C", "N", 0, "0603", 10, 0.1)
     short = row[: ORDER_HEADER.index("单价（人民币含税）") + 1]
     monkeypatch.setattr("bom_ledger.lcsc_orders.read_rows", lambda path: [[None, "￥1.00"], ORDER_HEADER, short])
     [line] = read_order_file(tmp_path / "ragged.xlsx")
-    assert (line.order_no, line.status, line.c_code, line.quantity) == ("SO-T5", "开始打包", "C8800005", 10)
+    assert (line.order_no, line.status, line.c_code, line.quantity) == ("SO-T5", "开始打包", "C88000000005", 10)
     assert line.model == "0"
     assert line.received_at is None
 
@@ -71,7 +71,7 @@ def test_item_row_without_order_number_or_status_names_the_file(make_order_file,
     row = list(_line("开始打包"))
     row[column] = "  " if column else None
     path = make_order_file("blank-status.xlsx", row)
-    with pytest.raises(ValueError, match=rf"blank-status\.xlsx：商品编号 C8800009 的行缺少{title}"):
+    with pytest.raises(ValueError, match=rf"blank-status\.xlsx：商品编号 C88000000009 的行缺少{title}"):
         read_order_file(path)
 
 
@@ -84,7 +84,7 @@ def test_bad_quantity_or_price_names_the_file_and_part(make_order_file, quantity
     row = list(_line("已发货"))
     row[8], row[9] = quantity, price
     path = make_order_file("bad-number.xlsx", tuple(row))
-    with pytest.raises(ValueError, match=r"bad-number\.xlsx：商品编号 C8800009 的订购数量不是正整数或单价不是非负数"):
+    with pytest.raises(ValueError, match=r"bad-number\.xlsx：商品编号 C88000000009 的订购数量不是正整数或单价不是非负数"):
         read_order_files([path])
 
 
@@ -96,7 +96,7 @@ def test_zero_price_is_accepted(make_order_file):
 
 
 def _line(status, received=None):
-    return ("SO-T9", status, "C8800009", "B", "C", "N", "M", "0603", 10, 0.1, received)
+    return ("SO-T9", status, "C88000000009", "B", "C", "N", "M", "0603", 10, 0.1, received)
 
 
 @pytest.mark.parametrize(

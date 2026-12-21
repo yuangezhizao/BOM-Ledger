@@ -29,13 +29,13 @@ def order_file(tmp_path: Path) -> Path:
     ws = wb.active
     ws.append([None, "￥9.99"])
     ws.append(ORDER_HEADER)
-    ws.append(order_row("SO-T1", "已发货", "C8800001", "FOJAN(富捷)", "贴片电阻", "1kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1001TS", "0603", 200, 0.00818))
-    ws.append(order_row("SO-T1", "已发货", "C8800002", "HRE(芯声)", "贴片电容(MLCC)", "100nF ±10% 50V 编带", "CGA0603X7R104K500JT", "0603", 100, 0.0612))
+    ws.append(order_row("SO-T1", "已发货", "C88000000001", "FOJAN(富捷)", "贴片电阻", "1kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1001TS", "0603", 200, 0.00818))
+    ws.append(order_row("SO-T1", "已发货", "C88000000002", "HRE(芯声)", "贴片电容(MLCC)", "100nF ±10% 50V 编带", "CGA0603X7R104K500JT", "0603", 100, 0.0612))
     fee = [None] * len(ORDER_HEADER)
     fee[ORDER_HEADER.index("商品名称")] = "价外费用（配送费）"
     ws.append(fee)
-    ws.append(order_row("SO-T2", "立创商城处理中", "C8800003", "SHOU HAN(首韩)", "轻触开关", "轻触开关 编带", "TS35CA 100gf 031", "SMD", 15, 0.799))
-    ws.append(order_row("SO-T3", "已取消", "C8800004", "X", "Y", "Z", "M", "SMD", 5, 1.0))
+    ws.append(order_row("SO-T2", "立创商城处理中", "C88000000003", "SHOU HAN(首韩)", "轻触开关", "轻触开关 编带", "TS35CA 100gf 031", "SMD", 15, 0.799))
+    ws.append(order_row("SO-T3", "已取消", "C88000000004", "X", "Y", "Z", "M", "SMD", 5, 1.0))
     path = tmp_path / "orders.xlsx"
     wb.save(path)
     return path
