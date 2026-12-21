@@ -3,6 +3,7 @@ from pathlib import Path
 import click
 
 from bom_ledger import __version__
+from bom_ledger.archive import archive_orders
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.lcsc_orders import read_order_files
@@ -50,3 +51,11 @@ def import_orders(files):
         f"更新状态 {r.states_updated}，取消 {r.orders_cancelled}，写入参数 {r.parameters_written}，写入运费 {r.freight_written}"
     )
 
+
+@main.command("archive-orders")
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 lcsc/。")
+def archive_orders_command(files, out):
+    """把已签收的订单去掉个人信息后写成 CSV，每张订单一个文件（不连接 InvenTree）。"""
+    r = archive_orders(read_order_files(list(files)), out)
+    click.echo(f"已签收订单 {r.written + r.unchanged}，新写入 {r.written}，已存在且相同 {r.unchanged}")

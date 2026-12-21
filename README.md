@@ -88,6 +88,7 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 | 首次使用 | `bom-ledger setup` |
 | 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` |
 | 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` |
+| 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 |
 | 淘宝采购 | 在 InvenTree 界面录入 |
 
 - 导出入口：立创商城「我的订单 → 导出物料明细」，单次最多 3 个月。
@@ -95,6 +96,7 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 - 缺货时立创只发一部分或不发，导出的「订购数量」已是实发数量，金额已扣除退款，按它收货即可。
 - 导入时品牌与型号建为制造商零件，封装写成零件参数「封装」；下单、发货、签收时间与快递、发票信息写成采购单参数；运费写成采购单的附加行「运费」，描述带快递单号；收货的库存批号为订单编号。
 - 合并发货的运费只记在立创记账的那张订单上，合并后退回的运费在重新导入时从附加行删去；采购单收货后不再改动附加行。
+- 归档只写已签收的订单，每张订单一个 `lcsc/orders/<订单编号>.csv`，另有索引 `lcsc/orders.csv`；不含收货人、快递单号、发票号与开票时间。已归档的订单内容变了时报错，不覆盖。
 - 重复导入时，未签收的订单更新状态、参数与运费，有签收日期后才收货到「待分拣区」；已收货的采购单只补缺的参数。
 - 导入后才在立创商城取消的订单，重新导出导入后对应的采购单会被取消；已收货完成的采购单不动，要退货时在 InvenTree 里手工处理。
 - 淘宝采购：建「淘宝-店铺名」供应商与采购单，行备注写渠道、券、项目；立创有售的料用 C 编号（立创商城的商品编号，如 C2907002）作零件编号。
@@ -107,9 +109,10 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 | --- | --- | --- |
 | `bom-ledger setup` | 无 | 建库位树、立创商城供应商与「元件」分类，可重复执行 |
 | `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
+| `bom-ledger archive-orders <文件…> --out <目录>` | 同上；`--out` 为归档目录 | 把已签收的订单写成 CSV，不连接 InvenTree |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
-`setup` 与 `import-orders` 都从环境变量读取 InvenTree 的连接信息：
+`setup` 与 `import-orders` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌，生成方式见「部署」中的 InvenTree 一节。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -130,6 +133,8 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 | 写入运费 | 本次新建、改动或删去的运费附加行数 |
 
 再导入同一批文件时，除订单行外都是 0。
+
+`archive-orders` 输出「已签收订单 N，新写入 N，已存在且相同 N」。
 
 出错时：
 

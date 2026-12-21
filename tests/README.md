@@ -1,6 +1,6 @@
 # 测试
 
-`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库。
+`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/` 下的归档不作夹具。
 
 ## 1. 运行
 
@@ -26,6 +26,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | 文件 | 对应源码（`src/bom_ledger/`） |
 |---|---|
 | `unit/test_lcsc_orders.py` | `lcsc_orders.py` |
+| `unit/test_archive.py` | `archive.py` |
 | `unit/test_sheets.py` | `sheets.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -80,6 +81,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
 - `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录。
+- `test_archive.py`：只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 
 ### 2.2 集成测试覆盖的内容
 
