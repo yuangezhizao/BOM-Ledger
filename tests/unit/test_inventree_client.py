@@ -27,13 +27,17 @@ class FailingApi:
     def patch(self, url, data, **kwargs):
         raise _http_error("PATCH")
 
+    def delete(self, url, **kwargs):
+        raise _http_error("DELETE")
+
 
 @pytest.mark.parametrize("call", [
     lambda c: c.list("part/"),
     lambda c: c.get("part/1/"),
     lambda c: c.post("part/", {"name": ""}),
     lambda c: c.patch("part/1/", {"name": ""}),
-], ids=["list", "get", "post", "patch"])
+    lambda c: c.delete("part/1/"),
+], ids=["list", "get", "post", "patch", "delete"])
 def test_http_error_does_not_leak_token(call):
     with pytest.raises(InvenTreeError) as info:
         call(Client(FailingApi()))
@@ -129,3 +133,21 @@ def test_find_one_does_not_match_a_missing_field_against_the_string_none():
 
     assert Client(Api()).find_one("part/", "IPN", "None")["pk"] == 2
     assert Client(Api()).find_one("part/", "IPN", None) is None
+
+
+@pytest.mark.parametrize(("response", "message"), [(None, "无响应"), (type("R", (), {"status_code": 403})(), "403")])
+def test_delete_without_a_204_raises(response, message):
+    class Api:
+        def delete(self, url, **kwargs):
+            return response
+
+    with pytest.raises(InvenTreeError, match=rf"DELETE order/po-extra-line/1/ 失败（{message}）"):
+        Client(Api()).delete("order/po-extra-line/1/")
+
+
+def test_delete_returns_on_204():
+    class Api:
+        def delete(self, url, **kwargs):
+            return type("R", (), {"status_code": 204})()
+
+    assert Client(Api()).delete("order/po-extra-line/1/") is None

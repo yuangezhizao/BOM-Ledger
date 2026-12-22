@@ -67,6 +67,12 @@ class Client:
             raise InvenTreeError(f"PATCH {path} 失败")
         return result
 
+    def delete(self, path: str) -> None:
+        # 官方库的 delete 在非 204 时只记日志，返回响应；没有响应时返回 None。
+        response = self._call("delete", path)
+        if response is None or response.status_code != 204:
+            raise InvenTreeError(f"DELETE {path} 失败（{getattr(response, 'status_code', '无响应')}）")
+
     def find_one(self, path: str, field: str, value, **params) -> dict | None:
         """按一个字段精确匹配；InvenTree 的部分列表过滤（如 IPN）不是精确匹配。"""
         if value is None:

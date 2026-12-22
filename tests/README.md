@@ -1,6 +1,6 @@
 # 测试
 
-`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库。
+`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/` 下的归档不作夹具。
 
 ## 1. 运行
 
@@ -26,6 +26,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | 文件 | 对应源码（`src/bom_ledger/`） |
 |---|---|
 | `unit/test_lcsc_orders.py` | `lcsc_orders.py` |
+| `unit/test_archive.py` | `archive.py` |
 | `unit/test_sheets.py` | `sheets.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -39,21 +40,23 @@ export BOM_LEDGER_TEST_INSTANCE=1
 
 公共代码：
 
-- `conftest.py`：`order_row()` 按立创导出的列生成一行。
-  - 夹具 `order_file`：完整的导出，含合计行、费用行与一张已取消的订单。
+- `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上；`fee_row()` 生成一行运费。
+  - 夹具 `order_file`：完整的导出，含合计行、SO-T1 之后 3 元的运费行与一张已取消的订单。
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
-- `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据。
+- `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据，实例中有真实订单时 `client` 报错（§5）。
 - `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现 `sync_orders` 用到的接口，状态流转与实测一致（spec §2.3）。
 
 ### 2.1 单元测试覆盖的内容
 
 - `test_lcsc_orders.py`：订单明细解析。
-  - 跳过合计行与费用行，保留已取消的行，读出签收日期。
+  - 跳过合计行，费用行不产出商品行；保留已取消的行，读出签收日期。
   - 短行缺失的单元格按空值处理；`.xls` 与 `.xlsx` 读出的结果相同。
   - 多份导出重叠时取进度最高的一份（含取消），进度相同取后读的文件。
   - 同一份导出中键相同的多行都保留，重叠导出之间按出现序号一一对应。
   - 缺表头、缺列或明细行缺订单编号、订单状态时报错并指出文件。
   - 订购数量不是正整数或单价不是非负数时报错，指出文件与商品编号；0 元单价放行。
+  - 运费行归属到紧邻其前的订单，多行相加，有「实付金额」列时取它；第一个商品行之前的、没有金额的或不认识的费用行报错。
+  - 物流、发票、bom标识等其余列按文本读出；重叠导出的运费取被选中的那份。
 - `test_sheets.py`：
   - 读取 `.xls` 的第一个工作表；读取 `.xlsx` 后关闭工作簿；空值判断。
   - 不是工作簿或已损坏的文件（截断的 `.xls`、普通 zip、缺工作簿的 OOXML、工作表 XML 截断）报错并指出文件。
@@ -66,15 +69,19 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 待下单的采购单使导入在写入前报错。
   - 立创取消时只取消一次已下单的采购单。
   - 收货数量的精度、分类名截断。
+  - 新零件建制造商零件与「封装」参数；已有零件补供应商零件时沿用已有的制造商零件。
+  - 订单级信息写成采购单参数与 `start_date`，收货批号为订单编号；已完成的采购单只补缺的参数，InvenTree 中已取消的不写。
+  - 运费附加行在下单前写入，发货后补快递单号，退回运费时删去，收货后不再改；带运费与参数的重复导入不写入。
 - `test_config.py`：环境变量校验；令牌含可见 ASCII 以外的字符时报错，报错不含令牌；`Settings` 的 repr 不含令牌。
 - `test_inventree_client.py`：
   - 请求失败时错误信息不含令牌。
   - 建连失败（拒绝连接、认证失败、超时、地址格式）时只报一行错误。
   - 请求阶段断网、超时或响应不是 JSON 时只报一行错误。
-  - 官方库返回 None 时报错。
+  - 官方库返回 None 时报错；DELETE 不是 204 时报错。
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
 - `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录。
+- `test_archive.py`：只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 
 ### 2.2 集成测试覆盖的内容
 
@@ -85,6 +92,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 重新导入旧导出不改动已完成的采购单。
   - 遗留的待下单采购单使导入报错。
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
+  - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
 
 ## 3. 命名
 
@@ -102,6 +110,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 ## 5. 注意
 
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
+- 实例中有真实的立创订单（订单编号为 `SO` 加数字）时，`integration/conftest.py` 的 `client` 使整组集成测试报错，不写入任何对象：这样的实例是留给作者检查真实数据的。改看 CI，或换成全新实例（根目录 `README.md`「开发」）；每个新的 Cloud Agent 启动时实例都是空的。
 - 只有 `test_orders_import_is_idempotent` 用固定的 SO-T1 至 SO-T3，它只验证幂等；其余集成测试的编号每次运行都不同，所以可以在同一个实例上反复运行。
 - 先写测试再实现时，新测试会在尚未修改的代码上真实写入；留下的对象要手工清理，或换成全新实例。
-- 真实数据与集成测试共用一个实例时，先导入真实数据再跑集成测试：测试新建的自定义状态会占用状态键，改变真实数据的状态键。
+- 测试的订单编号都以 `SO-` 开头，C 编号都在 10 位以上，不会与真实订单、真实商品编号相同。
