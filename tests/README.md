@@ -33,6 +33,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_config.py` | `config.py` |
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
+| `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_orders.py` | `orders_sync.py` |
 
@@ -81,6 +82,10 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
 - `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录。
+- `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
+  - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
+  - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
+  - 恰好一条记录时返回对象，没有时返回 None，多于一条时返回 error；不认识的码不查询。
 - `test_archive.py`：只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 
 ### 2.2 集成测试覆盖的内容
@@ -110,6 +115,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 ## 5. 注意
 
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
+- 条码插件不随实例自动安装：CI 在启动实例前运行 `scripts/inventree-plugin.sh`；新的 Cloud Agent 中，跑集成测试前先运行 `bash scripts/inventree-plugin.sh ~/inventree-dev`。
 - 实例中有真实的立创订单（订单编号为 `SO` 加数字）时，`integration/conftest.py` 的 `client` 使整组集成测试报错，不写入任何对象：这样的实例是留给作者检查真实数据的。改看 CI，或换成全新实例（根目录 `README.md`「开发」）；每个新的 Cloud Agent 启动时实例都是空的。
 - 只有 `test_orders_import_is_idempotent` 用固定的 SO-T1 至 SO-T3，它只验证幂等；其余集成测试的编号每次运行都不同，所以可以在同一个实例上反复运行。
 - 先写测试再实现时，新测试会在尚未修改的代码上真实写入；留下的对象要手工清理，或换成全新实例。
