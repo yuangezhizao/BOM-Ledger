@@ -42,12 +42,25 @@ docker compose up -d
 - 容器访问不了 PyPI 时 `invoke update` 会失败，改用 `docker compose run --rm inventree-server invoke migrate`，再执行 `docker compose run --rm inventree-server invoke static`。
 - 界面要经 Caddy 访问；直连 8000 端口会出现 INVE-E1 空白页。
 - 实测内存约 1.9 GB，镜像约 2.9 GB。
-- 备份：InvenTree 自带备份任务，外加服务器快照。
+- 备份：见下文「备份与恢复」，外加服务器快照。
 - 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
 
 装条码插件：在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
 
 生成 API 令牌：SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
+
+#### 备份与恢复
+
+`scripts/inventree-backup.sh` 把实例的数据库与上传文件备份到 rclone 的目标，保留 30 天；做法与跳过的规则见脚本开头的注释。rclone 要 1.59 以上（Ubuntu 24.04 自带的 1.60.1 连 R2 会先报 501，用[官方二进制](https://rclone.org/install/)），远端写在 `~/.config/rclone/rclone.conf`，权限 600。
+
+```bash
+bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/inventree
+# crontab：每小时检查一次
+17 * * * * cd <本仓库> && PATH=/usr/local/bin:/usr/bin:/bin bash scripts/inventree-backup.sh ~/inventree r2:<桶>/bom-ledger/backup/inventree >> ~/inventree-backup.log 2>&1
+```
+
+- 不带 `--force` 时，目标中 6 小时内已有备份就跳过；盘完一批料后带 `--force` 手动运行一次。
+- 恢复：把要用的 `InvenTree-db-*.psql.bin.gz` 与 `InvenTree-media-*.tar.gz` 复制回数据目录的 `backup/`（该目录属于容器中的 root，宿主机上要 `sudo`），再 `docker compose run --rm inventree-server invoke restore`，默认取最新的一份；指定文件用 `--db-file`、`--media-file`。恢复前先停掉 server 与 worker。
 
 ### bom-ledger
 
