@@ -1,11 +1,13 @@
-import json
 import uuid
 
 import pytest
+from click.testing import CliRunner
 
+from bom_ledger.cli import main
+from bom_ledger.labels import location_barcode
 from bom_ledger.lcsc_orders import read_order_file
 from bom_ledger.orders_sync import sync_orders
-from bom_ledger.setup_data import ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import ensure_drawers, ensure_plugin, keep_depleted_stock
 
 pytestmark = pytest.mark.integration
 
@@ -42,9 +44,22 @@ def test_delivery_note_opens_its_purchase_order(client, received):
     assert result["purchaseorder"]["pk"] == po["pk"]
 
 
-def test_inventree_location_codes_still_work(client, basics, received):
-    result = scan(client, json.dumps({"stocklocation": basics.inbox}))
+def test_label_codes_open_their_location(client, basics, received):
+    """标签上的二维码与 InvenTree 自带的库位码相同，条码插件启用后照旧由 InvenTree 自己识别。"""
+    result = scan(client, location_barcode(basics.inbox))
     assert result["stocklocation"]["pk"] == basics.inbox
+
+
+def test_labels_command_writes_drawer_columns(client, basics, tmp_path):
+    ensure_drawers(client, basics.cabinet)
+    one = CliRunner().invoke(main, ["labels", "A-L01", "--out", str(tmp_path / "one")])
+    assert (one.exit_code, one.output) == (0, "labels.png 1 张\n")
+    every = CliRunner().invoke(main, ["labels", "--out", str(tmp_path / "all")])
+    assert (every.exit_code, every.output) == (0, "A-L.png 18 张\nA-R.png 9 张\nB-L.png 9 张\nB-R.png 9 张\n")
+    small = CliRunner().invoke(main, ["labels", "A-L01", "B-R09", "--small", "--out", str(tmp_path / "small")])
+    assert (small.exit_code, small.output) == (0, "labels.png 2 张\n")
+    missing = CliRunner().invoke(main, ["labels", "Z-L99", "--out", str(tmp_path / "missing")])
+    assert missing.exit_code == 1 and "不存在" in missing.output
 
 
 def test_empty_bag_keeps_the_stock_item(client, received):
