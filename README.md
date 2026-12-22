@@ -45,6 +45,8 @@ docker compose up -d
 - 备份：InvenTree 自带备份任务，外加服务器快照。
 - 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
 
+装条码插件：在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
+
 生成 API 令牌：SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
 
 ### bom-ledger
@@ -143,7 +145,7 @@ flowchart TD
 
 | 命令 | 参数 | 作用 |
 | --- | --- | --- |
-| `bom-ledger setup` | 无 | 建库位树、立创商城供应商与「元件」分类，可重复执行 |
+| `bom-ledger setup` | 无 | 建库位树与元件柜的 45 个抽屉、立创商城供应商与「元件」分类，启用条码插件，库存归零时不删库存项；可重复执行 |
 | `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
 | `bom-ledger archive-orders <文件…> --out <目录>` | 同上；`--out` 为归档目录 | 把已签收的订单写成 CSV，不连接 InvenTree |
 | `bom-ledger --version` | 无 | 显示版本号 |
@@ -153,7 +155,12 @@ flowchart TD
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌，生成方式见「部署」中的 InvenTree 一节。只能含可见的 ASCII 字符，混入空格或换行时报错。
 
-`setup` 输出 `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`，即三个库位与立创商城供应商在 InvenTree 中的主键。
+`setup` 输出两行：
+
+- `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`：三个库位与立创商城供应商在 InvenTree 中的主键。
+- `抽屉 45（新建 N，移回 K），条码插件已启用，归零不删 改动库存项 M`：抽屉 `A-L01`…`B-R09` 建在 `元件柜/A`、`元件柜/B` 下；InvenTree 默认在库存数量减到 0 时删掉库存项，`setup` 关掉这个默认值并逐条改掉已有的库存项，用光的料仍能查到。再执行时 N、K、M 都是 0。
+- 移回：抽屉被挪到别的库位下时（如在 App 的「扫描库存项」中扫了另一个抽屉的标签），`setup` 按名称找到它并移回原来的柜下，不会再建一个同名的抽屉。
+- 实例中没有条码插件时报错，先按「部署」装插件。
 
 `import-orders` 输出一行计数：
 

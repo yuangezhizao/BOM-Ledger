@@ -34,7 +34,9 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
 | `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
+| `unit/test_setup_data.py` | `setup_data.py` 的抽屉布局 |
 | `integration/test_setup.py` | `setup_data.py` |
+| `integration/test_barcodes.py` | 条码插件（在实例中）与 `setup_data.py` 的归零不删 |
 | `integration/test_orders.py` | `orders_sync.py` |
 
 本表即登记处，新增测试文件时同步更新。`tools/docs/` 下是文档检查脚本（`docs/superpowers/AGENTS.md`「检查」），文件名不以 `test_` 开头，pytest 不收集。
@@ -86,11 +88,13 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
   - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
   - 恰好一条记录时返回对象，没有时返回 None，多于一条时返回 error；不认识的码不查询。
+- `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量。
 - `test_archive.py`：只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 
 ### 2.2 集成测试覆盖的内容
 
-- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确。
+- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；全局设置与已有库存项都改为归零不删，再执行不改动。
+- `test_barcodes.py`：导入一张合成的已签收订单后，合成的立创袋码打开该库存项，`<订单编号>-ZH` 打开该采购单，InvenTree 自带的库位码照旧可用；计数为 0 后库存项仍在、写了 `stocktake_date`，不在「在库」列表中。
 - `test_orders.py`：
   - 导入可重复执行，已取消的订单不建采购单。
   - 未签收订单带自定义状态且不收货；签收后收货到待分拣区。
