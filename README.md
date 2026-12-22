@@ -62,6 +62,15 @@ bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/
 - 不带 `--force` 时，目标中 6 小时内已有备份就跳过；盘完一批料后带 `--force` 手动运行一次。
 - 恢复：把要用的 `InvenTree-db-*.psql.bin.gz` 与 `InvenTree-media-*.tar.gz` 复制回数据目录的 `backup/`（该目录属于容器中的 root，宿主机上要 `sudo`），再 `docker compose run --rm inventree-server invoke restore`，默认取最新的一份；指定文件用 `--db-file`、`--media-file`。恢复前先停掉 server 与 worker。
 
+#### 扫码用的 App
+
+盘点用 InvenTree 官方 App（MIT 许可）扫码。商店版收费（iOS 国区 ¥58、Google Play $8.99）；本仓库的 `InvenTree App` workflow 从源码编译同一个 App，在 Actions 页手动运行，APK 与 IPA 在该次 run 的 Artifacts 中。输入、产物与保留期见 `.github/AGENTS.md`「InvenTree App」。
+
+- 安卓：装 `inventree-app-<版本>-arm64-v8a.apk`。与商店版签名不同，两者不能同时装；升级时装新编的 APK 直接覆盖。只有在 `dev` 上手动运行才用正式密钥签名；PR 与其他分支编出的文件名带 `-testkey`，不能覆盖安装。
+- iPhone：IPA 未签名，用 AltStore Classic 侧载（AltServer 装在同一 Wi-Fi 下常开的 Mac 上）；免费 Apple ID 的 App 7 天过期，靠 AltServer 刷新，最多同时装 3 个侧载 App。系统要 iOS 15.6 以上。GitHub 的 arm64 macOS 机器排不到时，手动运行时把 iOS 的 runner 选为 `macos-26-intel`。
+- 本地编译：`scripts/build-inventree-app.sh`，用法见脚本开头。
+- 连接：服务器地址填 `http://<地址>`，用户名与密码同网页；App 自带网络库，不要求 HTTPS。
+
 ### bom-ledger
 
 目前在 Ubuntu 24.04 上用系统自带的 Python 3.12 运行，经公网端口访问 cn-tx-bj3-c9 上的 InvenTree。服务器的 CentOS Stream 9 自带 Python 3.9，低于本工具要求的 3.12，所以在服务器上要用运行镜像（见下文「运行镜像」）。
@@ -120,7 +129,7 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 
 ### 盘点
 
-用 InvenTree 官方 App 扫码（App 的安装见「部署」）。插件要先装好，`setup` 已建好抽屉并启用插件。App 跟随手机语言显示中文或英文，下表两种都列出。
+用 InvenTree 官方 App 扫码（App 的安装见「部署 → 扫码用的 App」）。插件要先装好，`setup` 已建好抽屉并启用插件。App 跟随手机语言显示中文或英文，下表两种都列出。
 
 | 要做的事 | 在哪里 | 中文界面 | 英文界面 |
 | --- | --- | --- | --- |

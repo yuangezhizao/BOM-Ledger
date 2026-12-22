@@ -1,6 +1,6 @@
 # GitHub Actions
 
-改 `.github/workflows/` 下的 workflow 或排查 CI 失败前读本文件。设计与取舍见 spec [`2026-12-16-bom-ledger-github-actions-ci-design.md`](../docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md)。三个 workflow 都在 runner 上直接运行，不构建、不使用参考仓那样的 CI 镜像（spec Q1）。
+改 `.github/workflows/` 下的 workflow 或排查 CI 失败前读本文件。设计与取舍见 spec [`2026-12-16-bom-ledger-github-actions-ci-design.md`](../docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md)。CI 的三个 workflow 都在 runner 上直接运行，不构建、不使用参考仓那样的 CI 镜像（spec Q1）；另有编译官方 App 的 `inventree-app.yml`，见下文「InvenTree App」。
 
 ## 触发与并发
 
@@ -32,6 +32,22 @@
 - **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py` 与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
 - **`📏 检查根 AGENTS.md 的体积`**（`agents-md-size.yml`）：`dev` 的推送与指向 `dev` 的 PR 中改了根 [`AGENTS.md`](../AGENTS.md) 时触发，超过 8,192 字节时失败。它单独成 workflow，因为主 workflow 的 `paths-ignore: '**.md'` 会让只改 `AGENTS.md` 的 `dev` 推送不触发。超限时先按 lvgl 仓的[放置原则](https://github.com/yuangezhizao/luckfox_pico_lvgl_example/blob/11497f3d57d1e74eeade30a07e79a19c0f7f2369/docs/superpowers/specs/2026-11-01-lvgl-example-agents-md-slim-design.md) §3.1 把内容移到子目录说明或代码注释。
 - **`🐳 构建 .cursor/Dockerfile（不推送）`**（`cloud-env-image.yml`）：改了 `.cursor/Dockerfile` 或本 workflow 的 PR 与 `dev` 推送、每月 1 日（无缓存）与手动触发时，`docker build --check` 后构建一次、不推送，核对默认用户、`python3 -m venv`、markdown-it-py、Docker、Compose、ShellCheck、Tailscale 与 `sudo -n`。它只证明 Dockerfile 能构建，平台的 `install`、`start` 与快照仍要用草稿 Build 验证（[`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」）。apt 报某个包 `404  Not Found` 多是 Ubuntu 镜像同步中的瞬时不一致，Dockerfile 没改时先重跑（2026-12-16 遇到过一次，重跑即通过）。
+
+## InvenTree App（`inventree-app.yml`）
+
+- **用途**：从源码编译 InvenTree 官方 App，供盘点扫码；与 bom-ledger 的代码无关，不进 PR 的 CI（[盘点 spec](../docs/superpowers/specs/2026-12-22-stocktake-locations-design.md) §3.7）。
+- **触发**：手动触发时输入 inventree-app 的 ref（默认 `latest`，即官方最新的 Release，也可以填 tag 或分支名）与 iOS 的 runner；改到本 workflow 或 `scripts/build-inventree-app.sh` 的 PR 上编译 `latest`。产物只上传为 artifact，不发布 Release（盘点 spec Q9）。
+- **签名**：正式签名密钥只在 environment `app-signing` 中，它的部署分支规则只允许 `dev`。`android` job 只有在 `dev` 上手动触发时才进入它，这时缺少 secret 会报错；其余情况进入没有 secret 的 `app-test`，编译脚本用临时测试密钥签名，APK 文件名带 `-testkey`，只验证能编译、不能覆盖安装。要装到手机上的 APK，在 Actions 页对 `dev` 手动运行。为什么这样做与剩下的风险见盘点 spec Q10。
+- **`resolve`**：编译脚本的 `resolve` 子命令把 ref 解析为提交，tag 与分支同名时取 tag；输出 ref、产物名（tag 即 tag，分支为「分支-短提交号」）与 `.fvmrc` 中的 Flutter 版本，写进 run 摘要的表格，供后两个 job 使用。没有 `.fvmrc` 的早期版本报错。后两个 job 拿到的是 ref 而不是提交号，各自再解析一次：按分支编译时，若期间上游有新提交，两个 job 会编出不同的提交；按 tag 编译不受影响。
+- **`android`**：`ubuntu-24.04` 上调用编译脚本，在 `ghcr.io/cirruslabs/flutter:<版本>` 容器中编译，版本取自 App 的 `.fvmrc`。签名密钥是 `app-signing` 中的 secret `INVENTREE_APP_KEYSTORE`（base64 的 keystore，别名 `inventree`）与 `INVENTREE_APP_KEYSTORE_PASSWORD`（经标准输入写入时先去掉末尾换行，如 `tr -d '\n' < 密码文件 | gh secret set --env app-signing …`，否则换行会成为密码的一部分），与作者手机上已装的 APK 同一把，换密钥后要先卸载旧 App；`🧾 摘要` 把每个 APK 的大小与签名证书 SHA-256 写成 run 摘要中的表格，并注明是正式签名还是测试密钥。密钥另备份在作者的 R2 中。
+- **`ios`**：默认在 `macos-latest`（arm64）上、可选 `macos-26-intel`，用 `subosito/flutter-action` 装同一版本的 Flutter，`--no-codesign` 编译后打成未签名的 IPA，作者用 AltStore 侧载；`🧾 摘要` 列出大小、Bundle ID、版本与最低 iOS。
+- **Artifacts**：GitHub 的 run 页面只显示最新一次 attempt 的产物；只重跑失败的 job 时，之前成功的 job 的产物在前一次 attempt 中，`gh run download <run>` 能取到全部。
+- **macOS runner**：GitHub 的 macOS arm64 runner 容量不足时，job 排队约 15 分钟后以「not acquired by Runner」取消（2026-12-22、12-23 多次遇到）。重跑，或手动触发时把 iOS 的 runner 选为 `macos-26-intel`。
+  - Intel 机器同样能编出 iOS 的 arm64 产物：Xcode 交叉编译，与编译机的指令集无关。Xcode 26 是最后支持 Intel Mac 的版本，Flutter 3.50 起在 Intel 主机上警告、以后的版本将要求 Apple Silicon，所以 Intel 只是过渡。
+  - PR 上的编译不能自动换 runner：GitHub 没有「排不到机器就换一种」的功能。可以加一个在 arm64 失败后才运行的 Intel job，但要多等 15 分钟且难以验证，未采用；PR 上 iOS 编译不是必需的检查。
+- **PR 中每次推送都编译**：`pull_request` 的 `paths` 按整个 PR 的改动判断，新增本 workflow 的 PR 每次推送都会触发。
+- **保留期**：公开仓库的 run 最多保留 90 天，期满后整次 run 连同摘要与 Artifacts 一起删除（[GitHub 2026-10-01](https://github.blog/changelog/2026-10-01-actions-retention-now-covers-checks-runs-and-statuses/)）；30 天内可以重跑。App 按 tag 与同一把密钥可以随时重编，过期后再手动运行一次即可；要装到手机上的版本另存到作者的 R2（盘点 spec Q9）。
+- **`release`**：已注释，不发布；恢复方法写在注释中。
 
 ## 在本机运行 workflow 的步骤
 
