@@ -1,0 +1,225 @@
+name: InvenTree App
+
+# 从源码编译 InvenTree 官方 App 的安卓 APK 与未签名的 iOS IPA，供盘点时扫码（docs/superpowers/specs/2026-12-22-stocktake-locations-design.md §3.7）。
+# 与 bom-ledger 的代码无关，不进 PR 的 CI：手动触发或改到本 workflow、编译脚本的 PR 上编译，产物在 run 的 Artifacts 中。
+# 不发布 Release：本仓库的 Release 放 InvenTree 的 App 不合适（spec Q9）；发布的 job 留在文件末尾的注释中。
+# 正式签名只在 dev 上手动触发时进行：密钥放在只允许 dev 的 environment「app-signing」中；PR 与其他分支用 app-test，脚本以测试密钥签名（spec Q10）。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: inventree-app 的 latest（最新的 Release）、tag 或分支名；tag 与分支同名时取 tag
+        required: true
+        default: latest
+      ios_runner:
+        description: iOS 用哪种 macOS runner；arm64 排不到机器时改选 Intel
+        type: choice
+        options:
+          - macos-latest
+          - macos-26-intel
+        default: macos-latest
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/inventree-app.yml
+      - scripts/build-inventree-app.sh
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # pull_request 时没有输入，编译最新的 Release
+  APP_REF: ${{ inputs.ref || 'latest' }}
+
+jobs:
+  resolve:
+    name: 🔍 解析版本
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.r.outputs.ref }}
+      label: ${{ steps.r.outputs.label }}
+      flutter: ${{ steps.r.outputs.flutter }}
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🔍 解析
+        id: r
+        shell: bash
+        run: |
+          set -euo pipefail
+          info=$(bash scripts/build-inventree-app.sh resolve "${APP_REF}")
+          echo "${info}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "### 🔍 inventree-app 的版本"
+            echo
+            echo "| 输入 | 类型 | ref | 提交 | 产物名 | Flutter |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            get() { sed -n "s/^$1=//p" <<< "${info}"; }
+            echo "| \`${APP_REF}\` | $(get kind) | \`$(get ref)\` | \`$(get sha | cut -c1-7)\` | \`$(get label)\` | $(get flutter) |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  android:
+    name: 🤖 安卓 APK
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # 只有在 dev 上手动触发时才能进入有签名密钥的 app-signing；它的部署分支规则只允许 dev，PR 改了脚本也拿不到密钥
+    environment: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && 'app-signing' || 'app-test' }}
+    env:
+      REF: ${{ needs.resolve.outputs.ref }}
+      LABEL: ${{ needs.resolve.outputs.label }}
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🔨 编译并签名
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.INVENTREE_APP_KEYSTORE }}
+          INVENTREE_APP_KEYSTORE_PASSWORD: ${{ secrets.INVENTREE_APP_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64}" ]; then
+            # 在 dev 上手动触发应当进入 app-signing：没有密钥说明 secret 丢了，报错而不是悄悄编出测试版
+            if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ] && [ "${GITHUB_REF}" = refs/heads/dev ]; then
+              echo "::error::environment app-signing 中缺少 secret INVENTREE_APP_KEYSTORE"; exit 1
+            fi
+            # app-test 中没有密钥：脚本用测试密钥签名，只验证能编译
+            echo "::notice::没有正式签名密钥（只有在 dev 上手动触发才有），APK 用测试密钥签名，不能覆盖安装"
+            bash scripts/build-inventree-app.sh android "${REF}" "${RUNNER_TEMP}/out"
+            exit 0
+          fi
+          # 与作者手机上已装的 APK 用同一把密钥，才能覆盖安装
+          keys="${RUNNER_TEMP}/keys"; mkdir -p "${keys}"; chmod 700 "${keys}"
+          # 编译失败时也删掉解出的 keystore
+          trap 'rm -rf "${keys}"' EXIT
+          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${keys}/release.jks"
+          INVENTREE_APP_KEYSTORE="${keys}/release.jks" bash scripts/build-inventree-app.sh android "${REF}" "${RUNNER_TEMP}/out"
+
+      - name: 🧾 摘要
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner=$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)
+          echo "apksigner：${apksigner}（$("${apksigner}" --version)）" >&2
+          {
+            echo "### 🤖 安卓 APK（inventree-app ${LABEL}）"
+            echo
+            echo "| 文件 | 大小 | 签名证书 SHA-256 |"
+            echo "| --- | --- | --- |"
+            for f in "${RUNNER_TEMP}"/out/*.apk; do
+              # 行首随 apksigner 版本不同：36.0.0 为「Signer #1 certificate …」，runner 上的 37.0.0 为「V2 Signer: certificate …」；只认「certificate SHA-256 digest:」
+              out=$("${apksigner}" verify --print-certs "${f}")
+              printf '%s\n' "== $(basename "${f}")" "${out}" >&2
+              cert=$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "${out}" | head -n 1)
+              if [ -n "${cert}" ]; then cert="\`${cert}\`"; else cert="（未取得，见日志）"; fi
+              echo "| \`$(basename "${f}")\` | $(numfmt --to=iec --suffix=B "$(stat -c %s "${f}")") | ${cert} |"
+            done
+            echo
+            if compgen -G "${RUNNER_TEMP}/out/*-testkey.apk" > /dev/null; then
+              echo "⚠️ 用测试密钥签名（PR 或非 dev 分支），只验证能编译，不能覆盖安装已有的 App。"
+            else
+              echo "正式签名：证书与作者手机上已装的 APK 相同，可以覆盖安装；手机装 arm64-v8a 版。"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: 📦 上传
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventree-app-android
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: 🍎 iOS IPA（未签名）
+    needs: resolve
+    # GitHub 没有「排不到机器就换一种」的功能：arm64 容量不足时手动触发并选 macos-26-intel
+    runs-on: ${{ inputs.ios_runner || 'macos-latest' }}
+    timeout-minutes: 60
+    env:
+      REF: ${{ needs.resolve.outputs.ref }}
+      LABEL: ${{ needs.resolve.outputs.label }}
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🐦 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.resolve.outputs.flutter }}
+          channel: stable
+
+      - name: 🔨 编译
+        shell: bash
+        run: bash scripts/build-inventree-app.sh ios "${REF}" "${RUNNER_TEMP}/out"
+
+      - name: 🧾 摘要
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=$(find "${RUNNER_TEMP}/out" -maxdepth 1 -name "*.ipa" | head -n 1)
+          plist="${RUNNER_TEMP}/Info.plist"
+          unzip -p "${f}" Payload/Runner.app/Info.plist > "${plist}"
+          get() { /usr/libexec/PlistBuddy -c "Print :$1" "${plist}"; }
+          {
+            echo "### 🍎 iOS IPA（inventree-app ${LABEL}，未签名）"
+            echo
+            echo "| 文件 | 大小 | Bundle ID | 版本 | 最低 iOS |"
+            echo "| --- | --- | --- | --- | --- |"
+            echo "| \`$(basename "${f}")\` | $(( $(stat -f %z "${f}") / 1048576 ))MiB | \`$(get CFBundleIdentifier)\` | $(get CFBundleShortVersionString) | $(get MinimumOSVersion) |"
+            echo
+            echo "用 AltStore Classic 侧载；免费 Apple ID 的 App 7 天过期，靠 AltServer 刷新。"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: 📦 上传
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventree-app-ios
+          path: ${{ runner.temp }}/out/*.ipa
+          if-no-files-found: error
+
+  # 发布 Release：作者 2026-12-23 决定不在本仓库发布 InvenTree 的 App（spec Q9），注释保留；恢复时去掉注释，
+  # 并在 env 中加 LABEL: ${{ needs.resolve.outputs.label }}、把 needs 改为 [resolve, android, ios]；分支编译时应跳过发布。
+  # release:
+  #   name: 🚀 发布 Release
+  #   if: github.event_name == 'workflow_dispatch'
+  #   needs: [android, ios]
+  #   runs-on: ubuntu-24.04
+  #   timeout-minutes: 10
+  #   permissions:
+  #     contents: write
+  #   steps:
+  #     - name: 📥 下载
+  #       uses: actions/download-artifact@v8
+  #       with:
+  #         path: ${{ runner.temp }}/out
+  #         merge-multiple: true
+  #
+  #     - name: 🚀 发布
+  #       shell: bash
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
+  #         REPO: ${{ github.repository }}
+  #       run: |
+  #         set -euo pipefail
+  #         release="inventree-app-${LABEL}"
+  #         files=("${RUNNER_TEMP}"/out/*)
+  #         if gh release view "${release}" --repo "${REPO}" >/dev/null 2>&1; then
+  #           gh release upload "${release}" "${files[@]}" --repo "${REPO}" --clobber
+  #         else
+  #           gh release create "${release}" "${files[@]}" --repo "${REPO}" --title "InvenTree App ${LABEL}（自编）" \
+  #             --notes "从 inventree/inventree-app 的 ${LABEL} 编译，未改源码。安卓装 arm64-v8a 版；iOS 的 IPA 未签名，用 AltStore 侧载。"
+  #         fi

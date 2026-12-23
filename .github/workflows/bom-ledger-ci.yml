@@ -47,7 +47,7 @@ jobs:
           python3 --version
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check --quiet -e ".[dev]"
-          .venv/bin/pip list --disable-pip-version-check | grep -iE '^(bom-ledger|inventree|click|openpyxl|xlrd|requests|pytest|xlwt) '
+          .venv/bin/pip list --disable-pip-version-check | grep -iE '^(bom-ledger|inventree|click|openpyxl|xlrd|requests|qrcode|pillow|pytest|xlwt) '
 
       - name: 🗄️ 起一次性 InvenTree
         shell: bash
@@ -60,6 +60,8 @@ jobs:
           s=$(date +%s)
           # 与 README「开发」、.cursor/install.sh 共用同一个脚本；runner 上守护进程已运行
           bash scripts/inventree-dev.sh "${dir}"
+          # 条码插件不随实例安装；在启动前复制，setup 与集成测试再启用它（spec 2026-12-22 §3.3）
+          bash scripts/inventree-plugin.sh "${dir}"
           (cd "${dir}" && docker compose up -d --wait --wait-timeout 300 && docker compose ps)
           echo "INVENTREE_SETUP_SECONDS=$(( $(date +%s) - s ))" >> "${GITHUB_ENV}"
           # 先赋值再写入：命令替换写在 echo 的参数中时，失败不会触发 set -e
@@ -141,7 +143,13 @@ jobs:
           run=(docker run --rm --network "${INVENTREE_NETWORK}" -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN)
           out=$("${run[@]}" "${IMAGE}" setup)
           echo "setup：${out}"
-          [[ "${out}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的输出不对"; exit 1; }
+          first=${out%%$'\n'*} second=${out#*$'\n'}
+          [[ "${first}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的第一行输出不对"; exit 1; }
+          [[ "${second}" =~ ^抽屉\ 45（新建\ [0-9]+，移回\ [0-9]+），条码插件已启用，归零不删\ 改动库存项\ [0-9]+$ ]] || { echo "::error::setup 的第二行输出不对"; exit 1; }
+          # labels 用 Pillow 画图：slim 镜像缺系统库时只有在镜像中运行才会发现；输出写到容器内的 /tmp
+          out=$("${run[@]}" "${IMAGE}" labels A-L01 --small --out /tmp/labels)
+          echo "labels：${out}"
+          [ "${out}" = "labels.png 1 张" ] || { echo "::error::labels 的输出应为「labels.png 1 张」"; exit 1; }
           # 合成导出：一行已签收的订单，编号带 run 号，在同一实例上反复运行也是新订单（同 PR2 spec §4 的 V3）
           d="${RUNNER_TEMP}/smoke"; rm -rf "${d}"; mkdir -p "${d}"
           .venv/bin/python - "${d}/orders.xlsx" <<'EOF'

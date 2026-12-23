@@ -6,9 +6,10 @@ from bom_ledger import __version__
 from bom_ledger.archive import archive_orders
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.inventree_client import Client, InvenTreeError
+from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
-from bom_ledger.setup_data import ensure_basics
+from bom_ledger.setup_data import CABINET, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
 
 
 def _client() -> Client:
@@ -34,9 +35,14 @@ def main():
 
 @main.command()
 def setup():
-    """创建库位树、立创商城供应商与零件分类（可重复执行）。"""
-    b = ensure_basics(_client())
+    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删（可重复执行）。"""
+    client = _client()
+    b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
+    drawers, created, moved = ensure_drawers(client, b.cabinet)
+    ensure_plugin(client)
+    changed = keep_depleted_stock(client)
+    click.echo(f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}")
 
 
 @main.command("import-orders")
@@ -59,3 +65,61 @@ def archive_orders_command(files, out):
     """把已签收的订单去掉个人信息后写成 CSV，每张订单一个文件（不连接 InvenTree）。"""
     r = archive_orders(read_order_files(list(files)), out)
     click.echo(f"已签收订单 {r.written + r.unchanged}，新写入 {r.written}，已存在且相同 {r.unchanged}")
+
+
+def _label(loc: dict) -> Label:
+    return Label(loc["pk"], loc["name"], ascii_note(loc.get("description")))
+
+
+def _drawer_labels(client: Client) -> dict[str, list[Label]]:
+    """元件柜的全部抽屉，按列分组：{"A-L": [...], ...}。
+
+    与 setup 一样按名称在全部库位中查找：抽屉缺失、重名或不在它的柜下时报错，不静默选中其中一个，
+    否则批量打出的标签会指向错误的库位。
+    """
+    root = next((loc for loc in client.list("stock/location/", name=CABINET) if loc.get("parent") is None), None)
+    if root is None:
+        raise ValueError(f"InvenTree 中没有库位「{CABINET}」；先运行 bom-ledger setup")
+    cabinets = {loc["name"]: loc["pk"] for loc in client.list("stock/location/", parent=root["pk"])}
+    specs = drawer_specs()
+    names = {name for _, name, _ in specs}
+    found: dict[str, list[dict]] = {}
+    for loc in client.list("stock/location/"):
+        if loc["name"] in names:
+            found.setdefault(loc["name"], []).append(loc)
+    groups: dict[str, list[Label]] = {}
+    for cabinet, name, _ in specs:
+        locs = found.get(name, [])
+        if len(locs) > 1:
+            where = "、".join(loc.get("pathstring", name) for loc in locs)
+            raise ValueError(f"InvenTree 中有 {len(locs)} 个名为 {name} 的库位：{where}；删掉多余的，再运行 bom-ledger setup")
+        # 柜本身不存在时 cabinets 中没有它，不能用 get 得到 None 去和顶层库位的 parent（也是 None）比较
+        if cabinet not in cabinets or not locs or locs[0].get("parent") != cabinets[cabinet]:
+            raise ValueError(f"元件柜/{cabinet} 下没有抽屉 {name}；先运行 bom-ledger setup")
+        groups.setdefault(name[:3], []).append(_label(locs[0]))
+    return groups
+
+
+def _named_labels(client: Client, names: tuple[str, ...]) -> list[Label]:
+    labels = []
+    for name in names:
+        matches = [loc for loc in client.list("stock/location/", name=name) if loc["name"] == name]
+        if len(matches) != 1:
+            where = "、".join(loc.get("pathstring", loc["name"]) for loc in matches)
+            raise ValueError(f"库位「{name}」{'不存在' if not matches else f'有 {len(matches)} 个：{where}'}")
+        labels.append(_label(matches[0]))
+    return labels
+
+
+@main.command("labels")
+@click.argument("names", nargs=-1)
+@click.option("--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="输出目录。")
+@click.option("--small", is_flag=True, help="小标签（48×14 mm，只印库位名），贴在抽屉把手上。")
+def labels_command(names, out, small):
+    """生成咕咕机 GT1 打印的库位标签 PNG：不给库位名时为元件柜的全部抽屉，每列一个文件；给库位名时写成 labels.png。"""
+    client = _client()
+    groups = {"labels": _named_labels(client, names)} if names else _drawer_labels(client)
+    out.mkdir(parents=True, exist_ok=True)
+    for stem, labels in groups.items():
+        render(labels, small=small).save(out / f"{stem}.png")
+        click.echo(f"{stem}.png {len(labels)} 张")

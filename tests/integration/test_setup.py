@@ -1,6 +1,6 @@
 import pytest
 
-from bom_ledger.setup_data import ensure_basics
+from bom_ledger.setup_data import PLUGIN_SLUG, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
 
 pytestmark = pytest.mark.integration
 
@@ -15,3 +15,37 @@ def test_basics_are_idempotent(client):
         "立创商城", True, "CNY", "https://www.szlcsc.com")
     root = client.get(f"part/category/{first.component_root}/")
     assert (root["name"], root["parent"]) == ("元件", None)
+
+
+def test_cabinet_drawers_are_idempotent(client, basics):
+    first, second = ensure_drawers(client, basics.cabinet), ensure_drawers(client, basics.cabinet)
+    assert first[0] == second[0] == 45
+    assert second[1:] == (0, 0)
+    cabinets = {loc["name"]: loc["pk"] for loc in client.list("stock/location/", parent=basics.cabinet)}
+    assert set(cabinets) >= {"A", "B"}
+    drawers = {(loc["parent"], loc["name"]): loc["description"] for loc in client.list("stock/location/", cascade="true", parent=basics.cabinet)}
+    for cabinet, name, description in drawer_specs():
+        assert drawers[(cabinets[cabinet], name)] == description
+
+
+def test_plugin_is_enabled(client):
+    ensure_plugin(client)
+    ensure_plugin(client)
+    assert client.get(f"plugins/{PLUGIN_SLUG}/")["active"] is True
+
+
+def test_depleted_stock_is_kept(client):
+    keep_depleted_stock(client)
+    assert keep_depleted_stock(client) == 0
+    assert client.get("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/")["value"] is False
+    assert not [i["pk"] for i in client.list("stock/") if i["delete_on_deplete"]]
+
+
+def test_drawer_moved_by_the_app_is_moved_back(client, basics):
+    """App 的「扫描库存项」中扫到另一个抽屉的标签时，会把那个抽屉挪成当前抽屉的子库位。"""
+    ensure_drawers(client, basics.cabinet)
+    drawers = {loc["name"]: loc for loc in client.list("stock/location/", cascade="true", parent=basics.cabinet)}
+    client.patch(f"stock/location/{drawers['A-L02']['pk']}/", {"parent": drawers["A-L01"]["pk"]})
+    total, created, moved = ensure_drawers(client, basics.cabinet)
+    assert (total, created, moved) == (45, 0, 1)
+    assert client.get(f"stock/location/{drawers['A-L02']['pk']}/")["parent"] == drawers["A-L02"]["parent"]

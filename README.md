@@ -1,6 +1,6 @@
 # BOM-Ledger
 
-OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本把立创商城订单导入 InvenTree，作为库存账的起点；实物盘点、BOM 齐套、项目预留与 Jira 写回在后续版本实现。InvenTree 是库存账的唯一来源，本工具不保存库存数量。
+OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本把立创商城订单导入 InvenTree 作为库存账的起点，并支持用手机扫码做期初盘点、登记元件柜的抽屉；BOM 齐套、项目预留与 Jira 写回在后续版本实现。InvenTree 是库存账的唯一来源，本工具不保存库存数量。
 
 部署与开发都由两部分组成：
 
@@ -42,10 +42,34 @@ docker compose up -d
 - 容器访问不了 PyPI 时 `invoke update` 会失败，改用 `docker compose run --rm inventree-server invoke migrate`，再执行 `docker compose run --rm inventree-server invoke static`。
 - 界面要经 Caddy 访问；直连 8000 端口会出现 INVE-E1 空白页。
 - 实测内存约 1.9 GB，镜像约 2.9 GB。
-- 备份：InvenTree 自带备份任务，外加服务器快照。
+- 备份：见下文「备份与恢复」，外加服务器快照。
 - 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
 
+装条码插件：在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
+
 生成 API 令牌：SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
+
+#### 备份与恢复
+
+`scripts/inventree-backup.sh` 把实例的数据库与上传文件备份到 rclone 的目标，保留 30 天；做法与跳过的规则见脚本开头的注释。rclone 要 1.59 以上（Ubuntu 24.04 自带的 1.60.1 连 R2 会先报 501，用[官方二进制](https://rclone.org/install/)），远端写在 `~/.config/rclone/rclone.conf`，权限 600。
+
+```bash
+bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/inventree
+# crontab：每小时检查一次
+17 * * * * cd <本仓库> && PATH=/usr/local/bin:/usr/bin:/bin bash scripts/inventree-backup.sh ~/inventree r2:<桶>/bom-ledger/backup/inventree >> ~/inventree-backup.log 2>&1
+```
+
+- 不带 `--force` 时，目标中 6 小时内已有备份就跳过；盘完一批料后带 `--force` 手动运行一次。
+- 恢复：把要用的 `InvenTree-db-*.psql.bin.gz` 与 `InvenTree-media-*.tar.gz` 复制回数据目录的 `backup/`（该目录属于容器中的 root，宿主机上要 `sudo`），再 `docker compose run --rm inventree-server invoke restore`，默认取最新的一份；指定文件用 `--db-file`、`--media-file`。恢复前先停掉 server 与 worker。
+
+#### 扫码用的 App
+
+盘点用 InvenTree 官方 App（MIT 许可）扫码。商店版收费（iOS 国区 ¥58、Google Play $8.99）；本仓库的 `InvenTree App` workflow 从源码编译同一个 App，在 Actions 页手动运行，APK 与 IPA 在该次 run 的 Artifacts 中。输入、产物与保留期见 `.github/AGENTS.md`「InvenTree App」。
+
+- 安卓：装 `inventree-app-<版本>-arm64-v8a.apk`。与商店版签名不同，两者不能同时装；升级时装新编的 APK 直接覆盖。只有在 `dev` 上手动运行才用正式密钥签名；PR 与其他分支编出的文件名带 `-testkey`，不能覆盖安装。
+- iPhone：IPA 未签名，用 AltStore Classic 侧载（AltServer 装在同一 Wi-Fi 下常开的 Mac 上）；免费 Apple ID 的 App 7 天过期，靠 AltServer 刷新，最多同时装 3 个侧载 App。系统要 iOS 15.6 以上。GitHub 的 arm64 macOS 机器排不到时，手动运行时把 iOS 的 runner 选为 `macos-26-intel`。
+- 本地编译：`scripts/build-inventree-app.sh`，用法见脚本开头。
+- 连接：服务器地址填 `http://<地址>`，用户名与密码同网页；App 自带网络库，不要求 HTTPS。
 
 ### bom-ledger
 
@@ -89,10 +113,12 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 | 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` |
 | 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` |
 | 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 |
+| 打印抽屉标签 | `bom-ledger labels --small --out labels/`，在咕咕机 App 中打印 PNG，剪开贴到抽屉把手上 |
+| 期初盘点 | 用 App 扫抽屉标签、再连续扫袋子，见下文「盘点」 |
 | 淘宝采购 | 在 InvenTree 界面录入 |
 
 - 导出入口：立创商城「我的订单 → 导出物料明细」，单次最多 3 个月。
-- 导入后的数量是累计购买量，不是实际在库量；实物盘点在后续版本实现。
+- 导入后的数量是累计购买量，不是实际在库量；盘点时只登记位置，数量在要用这颗料时再清点（见下文「盘点」）。
 - 缺货时立创只发一部分或不发，导出的「订购数量」已是实发数量，金额已扣除退款，按它收货即可。
 - 导入时品牌与型号建为制造商零件，封装写成零件参数「封装」；下单、发货、签收时间与快递、发票信息写成采购单参数；运费写成采购单的附加行「运费」，描述带快递单号；收货的库存批号为订单编号。
 - 合并发货的运费只记在立创记账的那张订单上，合并后退回的运费在重新导入时从附加行删去；采购单收货后不再改动附加行。
@@ -100,6 +126,24 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 - 重复导入时，未签收的订单更新状态、参数与运费，有签收日期后才收货到「待分拣区」；已收货的采购单只补缺的参数。
 - 导入后才在立创商城取消的订单，重新导出导入后对应的采购单会被取消；已收货完成的采购单不动，要退货时在 InvenTree 里手工处理。
 - 淘宝采购：建「淘宝-店铺名」供应商与采购单，行备注写渠道、券、项目；立创有售的料用 C 编号（立创商城的商品编号，如 C2907002）作零件编号。
+
+### 盘点
+
+用 InvenTree 官方 App 扫码（App 的安装见「部署 → 扫码用的 App」）。插件要先装好，`setup` 已建好抽屉并启用插件。App 跟随手机语言显示中文或英文，下表两种都列出。
+
+| 要做的事 | 在哪里 | 中文界面 | 英文界面 |
+| --- | --- | --- | --- |
+| 打开抽屉 | 底栏的扫码图标，扫抽屉标签 | 扫描条形码 | Scan Barcode |
+| 把有料的袋子移进抽屉 | 抽屉的库位页，右下角「⋯」，再逐个扫袋子 | 扫描库存项 | Scan stock item |
+| 空袋记为 0 | 底栏扫码扫空袋，打开库存项页，右下角「⋯」，数量填 0 | 盘点库存 | Count Stock |
+| 开箱核对一张订单 | 底栏扫码扫送货单顶部的一维码，打开采购单 | 扫描条形码 | Scan Barcode |
+
+- 移进抽屉时数量不变，也不算清点；库存项页的「最近库存盘点」（Last Stocktake）为空即未清点。
+- 计数为 0 后库存项显示「不可用」（Unavailable），仍在原库位，不再出现在「在库」列表中。
+- **在「扫描库存项」中不要扫别的抽屉标签**：App 会把那个抽屉整个挪成当前抽屉的子库位。扫错了运行一次 `bom-ledger setup` 即可移回。空袋也不要在这里扫，否则只会被移进抽屉。
+- 抽屉库位页的其他按钮不用：「扫描收货」（Scan Received Parts）按采购单收货，导入时已收过货；「转移库存地点」（Transfer Stock Location）把整个抽屉挪到别的库位下；「分配条形码」（Assign Barcode）给抽屉另绑一个码。
+- 已完成项目的料放在抽屉的项目格中时，在 App 或网页中于该抽屉下新建子库位，名称带项目号，如 `A-R03-P29`，再 `bom-ledger labels A-R03-P29 --out labels/` 打它的标签。
+- 淘宝买的料没有导入，袋子上也没有立创二维码，盘点时先不处理。
 
 ## 在 InvenTree 中查看
 
@@ -137,43 +181,29 @@ flowchart TD
 - 想看一张订单收进来的料：在库存列表中按批号筛选订单编号。
 - 采购单的总价可能出现 `9.999995` 这样的尾差：立创导出的单价是小计除以数量，除不尽时有 10 位小数，InvenTree 只存 6 位，乘回数量后与小计最多差 0.0001 元。
 
-导入写入的全部字段：
-
-| 对象 | 字段 | 写入的内容 |
-| --- | --- | --- |
-| 零件 | 名称 / IPN / 描述 | 商品型号（为空时用 C 编号） / C 编号 / 商品名称 |
-| 零件 | 关键词 | 「品牌 封装」，供全局搜索按品牌、封装查到 |
-| 零件 | 分类 | 「元件」下以商品类型命名的子分类 |
-| 零件 | 参数「封装」 | 封装格式 |
-| 制造商（公司） | 名称 | 品牌，照导出原文 |
-| 制造商零件 | MPN | 商品型号 |
-| 供应商零件 | SKU / 链接 / 描述 | C 编号 / 立创商城搜索该编号的链接 / 不写 |
-| 采购单 | 供应商订单号 / 描述 / 开始日期 | 订单编号 / 下单时间 / 下单日期 |
-| 采购单 | 状态 | 未签收时为以立创订单状态命名的自定义状态，签收后收货完成 |
-| 采购单 | 参数 | 下单时间、发货日期、快递公司、快递单号、签收日期、发票号、开票时间、bom标识，空值不写 |
-| 采购单行 | 数量 / 单价 | 订购数量（即实发数量） / 单价（即实付单价） |
-| 附加行 | 参考 / 描述 / 单价 | 运费 / 快递单号（发货前为空） / 运费金额 |
-| 库存项 | 库位 / 批号 | 待分拣区 / 订单编号 |
-
-`setup` 另建「待分拣区」「元件柜」「项目袋」三个库位、「立创商城」供应商（网站 `https://www.szlcsc.com`）与「元件」分类；自定义状态的内部名称为 `LCSC_<键>`，界面显示立创的状态文字。
-
 ## 命令参考
 
 完整选项以 `bom-ledger --help` 与 `bom-ledger <命令> --help` 为准。
 
 | 命令 | 参数 | 作用 |
 | --- | --- | --- |
-| `bom-ledger setup` | 无 | 建库位树、立创商城供应商与「元件」分类，可重复执行 |
+| `bom-ledger setup` | 无 | 建库位树与元件柜的 45 个抽屉、立创商城供应商与「元件」分类，启用条码插件，库存归零时不删库存项；可重复执行 |
 | `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
 | `bom-ledger archive-orders <文件…> --out <目录>` | 同上；`--out` 为归档目录 | 把已签收的订单写成 CSV，不连接 InvenTree |
+| `bom-ledger labels [库位名…] --out <目录> [--small]` | 库位名可省；`--out` 为输出目录；`--small` 为把手用的小标签 | 生成咕咕机 GT1 打印的库位标签 PNG |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
-`setup` 与 `import-orders` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 不需要）：
+`setup`、`import-orders` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌，生成方式见「部署」中的 InvenTree 一节。只能含可见的 ASCII 字符，混入空格或换行时报错。
 
-`setup` 输出 `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`，即三个库位与立创商城供应商在 InvenTree 中的主键。
+`setup` 输出两行：
+
+- `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`：三个库位与立创商城供应商在 InvenTree 中的主键。
+- `抽屉 45（新建 N，移回 K），条码插件已启用，归零不删 改动库存项 M`：抽屉 `A-L01`…`B-R09` 建在 `元件柜/A`、`元件柜/B` 下；InvenTree 默认在库存数量减到 0 时删掉库存项，`setup` 关掉这个默认值并逐条改掉已有的库存项，用光的料仍能查到。再执行时 N、K、M 都是 0。
+- 移回：抽屉被挪到别的库位下时（如在 App 的「扫描库存项」中扫了另一个抽屉的标签），`setup` 按名称找到它并移回原来的柜下，不会再建一个同名的抽屉。
+- 实例中没有条码插件时报错，先按「部署」装插件。
 
 `import-orders` 输出一行计数：
 
@@ -189,6 +219,13 @@ flowchart TD
 | 写入运费 | 本次新建、改动或删去的运费附加行数 |
 
 再导入同一批文件时，除订单行外都是 0。
+
+`labels` 每写一个文件输出一行，如 `A-L.png 18 张`：
+
+- 不给库位名时为元件柜的全部抽屉，每列一个文件：`A-L.png`、`A-R.png`、`B-L.png`、`B-R.png`；给库位名时这些库位写在一个 `labels.png` 中，库位名不存在或有重名时报错。
+- 每张 48×25 mm（384×200 点），左边是 InvenTree 的库位二维码，右边是库位名与描述最后一段的高度（如 `4cm`）；只印英文与数字，不需要中文字体。张与张之间有虚线。
+- `--small`：每张 48×14 mm（384×112 点），贴在抽屉把手上（展开约 15 mm 高）；二维码约 12.5 mm 见方，只印库位名，在二维码右侧居中、尽量大，只沿横虚线剪开。图片不要裁窄：咕咕机 App 按纸宽缩放图片，裁窄后打出来会被放大。
+- 咕咕机 App 中选「图片」打印：打印模式「文字增强」、纸张「官方热敏不干胶」、打印浓度「加深」，不加页眉页脚；作者实测这样打出的标签都能扫出来，「原图打印」与「适中」也可以。剪开即可贴。
 
 `archive-orders` 输出「已签收订单 N，新写入 N，已存在且相同 N」。
 
