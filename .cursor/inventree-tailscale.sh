@@ -10,7 +10,7 @@ set -euo pipefail
 inventree_dir=/home/ubuntu/inventree-dev
 override="$inventree_dir/docker-compose.override.yml"
 
-# Caddy 只响应 INVENTREE_SITE_URL 中的主机名，代理改为 "http://"（80 端口的任意主机名），与 README「部署」相同。
+# Caddy 只响应 INVENTREE_SITE_URL 中的主机名，代理改为 "http://"（80 端口的任意主机名），与 docs/deploy.md §1 相同。
 # 主机名与 SITE_URL 不同时 InvenTree 的网页返回 INVE-E7，除非可信来源多于一项且其中有它；通配只匹配子域名。
 write_override() {
   printf '%s\n' \

@@ -26,7 +26,7 @@ if [[ ! -e .env || ! -e docker-compose.yml || ! -e Caddyfile ]] || ! grep -Fqx "
     printf '%s\n' "inventree-dev: INVENTREE_TAG line not found in the downloaded .env" >&2
     exit 1
   fi
-  # Development-only admin, created on start; production uses `invoke superuser` (README「部署」).
+  # Development-only admin, created on start; production uses `invoke superuser` (docs/deploy.md §1).
   printf '%s\n' 'INVENTREE_ADMIN_USER=admin' 'INVENTREE_ADMIN_PASSWORD=dev-admin-pass' 'INVENTREE_ADMIN_EMAIL=admin@example.com' >> .env.part
   for f in docker-compose.yml Caddyfile .env; do
     mv "$f.part" "$f"

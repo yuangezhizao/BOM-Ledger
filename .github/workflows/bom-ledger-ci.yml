@@ -139,7 +139,7 @@ jobs:
           [ "${got}" = "${want}" ] || { echo "::error::--version 为「${got}」，应为「${want}」"; exit 1; }
           uid=$(docker run --rm --entrypoint id "${IMAGE}" -u)
           [ "${uid}" = 1000 ] || { echo "::error::运行镜像的 uid 为 ${uid}，应为 1000"; exit 1; }
-          # 与 README「运行镜像」相同：加入实例的 compose 网络，直连 inventree-server:8000
+          # 与 docs/deploy.md §5 相同：加入实例的 compose 网络，直连 inventree-server:8000
           run=(docker run --rm --network "${INVENTREE_NETWORK}" -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN)
           out=$("${run[@]}" "${IMAGE}" setup)
           echo "setup：${out}"

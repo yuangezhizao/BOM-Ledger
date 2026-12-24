@@ -1,0 +1,76 @@
+# 部署
+
+在 cn-tx-bj3-c9 上部署 InvenTree、装条码插件、备份，以及在服务器上用运行镜像运行 `bom-ledger`。在自己的电脑上安装 `bom-ledger` 见 README「安装」。
+
+## 1. InvenTree
+
+在 cn-tx-bj3-c9 上执行：
+
+```bash
+mkdir -p ~/inventree && cd ~/inventree
+for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
+# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.7.6
+cat > docker-compose.override.yml <<'YAML'
+services:
+  inventree-proxy:
+    environment:
+      INVENTREE_SITE_URL: "http://"
+YAML
+docker compose run --rm inventree-server invoke update
+docker compose run --rm inventree-server invoke superuser
+docker compose up -d
+```
+
+- 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.7.6，升级前先在一次性实例上跑集成测试。
+- `invoke superuser` 交互式创建管理员账号；官方 `.env` 里的 `INVENTREE_ADMIN_*` 默认是注释掉的，不建账号就无法登录，也取不到 API 令牌。
+- 服务器：cn-tx-bj3-c9 是腾讯云轻量应用服务器（CentOS Stream 9），已装 Docker 29.9.2。
+- 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
+- 对外访问：公网 IP 加非标准端口，不启用 HTTPS；令牌与密码经 HTTP 明文传输。
+- 防火墙：只对该端口放行并限制来源 IP，不要放行 443 与 8000；家里宽带 IP 变化后要更新来源 IP。
+- Caddy（compose 自带的反向代理容器 inventree-proxy）在容器内监听的端口取自 `INVENTREE_SITE_URL`：直接写成带端口的地址会与 `INVENTREE_HTTP_PORT` 的映射对不上，所以上面的 override 把代理容器单独覆盖为 `http://`。这个覆盖在桥接网络下尚未实测，部署后先确认能从公网端口打开界面。
+- 保持 compose 默认的容器网络，不要改成 host 网络。
+- 国内拉取 Docker Hub 镜像不稳定时，给 Docker 守护进程配内网 Windows 机器上的 HTTP 代理，或配置镜像加速。
+- 容器访问不了 PyPI 时 `invoke update` 会失败，改用 `docker compose run --rm inventree-server invoke migrate`，再执行 `docker compose run --rm inventree-server invoke static`。
+- 界面要经 Caddy 访问；直连 8000 端口会出现 INVE-E1 空白页。
+- 实测内存约 1.9 GB，镜像约 2.9 GB。
+- 备份：见 §4，外加服务器快照。
+- 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
+
+## 2. 条码插件
+
+在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
+
+## 3. 生成 API 令牌
+
+SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
+
+## 4. 备份与恢复
+
+`scripts/inventree-backup.sh` 把实例的数据库与上传文件备份到 rclone 的目标，保留 30 天；做法与跳过的规则见脚本开头的注释。rclone 要 1.59 以上（Ubuntu 24.04 自带的 1.60.1 连 R2 会先报 501，用[官方二进制](https://rclone.org/install/)），远端写在 `~/.config/rclone/rclone.conf`，权限 600。
+
+```bash
+bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/inventree
+# crontab：每小时检查一次
+17 * * * * cd <本仓库> && PATH=/usr/local/bin:/usr/bin:/bin bash scripts/inventree-backup.sh ~/inventree r2:<桶>/bom-ledger/backup/inventree >> ~/inventree-backup.log 2>&1
+```
+
+- 不带 `--force` 时，目标中 6 小时内已有备份就跳过；盘完一批料后带 `--force` 手动运行一次。
+- 恢复：把要用的 `InvenTree-db-*.psql.bin.gz` 与 `InvenTree-media-*.tar.gz` 复制回数据目录的 `backup/`（该目录属于容器中的 root，宿主机上要 `sudo`），再 `docker compose run --rm inventree-server invoke restore`，默认取最新的一份；指定文件用 `--db-file`、`--media-file`。恢复前先停掉 server 与 worker。
+
+## 5. 运行镜像
+
+仓库根目录的 `Dockerfile` 构建只含 `bom-ledger` 的运行镜像。CI 在 `dev` 上测试通过后把它推到 GHCR 的公开包 `ghcr.io/yuangezhizao/bom-ledger`，匿名即可拉取：tag `dev` 随 `dev` 分支更新，`sha-<7 位提交号>` 对应一个提交，正常只在首次发布时写入。
+
+```bash
+docker pull ghcr.io/yuangezhizao/bom-ledger:dev
+cd <订单导出所在目录>
+docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN -v "$PWD:/work:ro" ghcr.io/yuangezhizao/bom-ledger:dev import-orders *.xls
+```
+
+- 回退或固定版本：拉取 `:sha-<7 位提交号>`，或按 CI run 摘要中的 digest 拉取 `@sha256:…`。在同一提交上重跑发布会用同一份源码的新构建覆盖 `sha-` tag，需要逐字节固定时按 digest 拉取。
+- 核对镜像由本仓 `dev` 上的 CI 构建（可选，要装 `gh` 并登录）：`gh attestation verify oci://ghcr.io/yuangezhizao/bom-ledger:dev --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`。
+- 本地构建（开发用）：`docker build -t bom-ledger .`，运行时把镜像名换成 `bom-ledger`。
+- 在 InvenTree 所在的机器上运行：容器加入 InvenTree compose 的默认网络 `inventree_default`，直连 server，令牌不经公网传输。
+- 先在宿主机设置环境变量 `INVENTREE_API_TOKEN`；`-e` 只写变量名，令牌不出现在命令行中。
+- 导出文件以只读方式挂到容器的 `/work`，`*.xls` 由宿主机的 shell 展开为文件名，所以要在导出所在目录运行。
+- 运行 `setup`、`--version` 时把最后的 `import-orders *.xls` 换掉即可。

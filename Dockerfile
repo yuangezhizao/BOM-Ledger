@@ -1,5 +1,5 @@
 # bom-ledger 的运行镜像：只含命令行工具及其运行依赖，连接 InvenTree 执行 setup、import-orders 等命令。
-# 用法见 README「部署 → bom-ledger」；Cloud Agent 的开发环境是 .cursor/Dockerfile，与本文件无关（docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md §3.6）。
+# 用法见 docs/deploy.md §5；Cloud Agent 的开发环境是 .cursor/Dockerfile，与本文件无关（docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md §3.6）。
 # FROM 同时锁定 tag 与 digest；获取/更新 digest：docker buildx imagetools inspect python:3.12-slim（取 index digest）。
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
