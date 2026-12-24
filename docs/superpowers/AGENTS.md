@@ -35,6 +35,25 @@
 - **合并后的状态与引用**：PR 合并后，下一个 PR 顺带把它的 spec「状态」与 plan 开头说明中的「未合并」改为「已合并（PR #N，合并提交 `xxx`）」，其余不变。被引用的文档或章节搬走时，只改指路的引用（告诉读者去哪里找）；记录当时改了什么的引用不改，当时的版本在 git 中可查。
 - **范例**：[rknn_model_zoo 仓的 Cloud Agent 环境 spec](https://github.com/yuangezhizao/rknn_model_zoo/blob/dev/docs/superpowers/specs/2026-11-30-rknn-model-zoo-cloudagent-env-design.md) 的 Q5 与 §3.4；更多见 [yuangezhizao/rknn-toolkit2](https://github.com/yuangezhizao/rknn-toolkit2) 仓的 CI spec Q2 与 §3.4。
 
+## 可沿用的做法
+
+以前的 PR 在 plan 中（多在附录）记下的、以后还会用到的做法。同类做法有新旧几版时只列最新的一版；plan 新增或取代某项做法时，同步改这张表。
+
+| 要做的事 | 看哪里 |
+|---|---|
+| 推送报 `Invalid username or token`（Cursor 注入 `~/.gitconfig` 的令牌已过期）；强制推送后获取 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.1 |
+| 把 spec 与 plan 的提交连同 fixup 移到最后 | [PR5 plan](plans/2026-12-22-stocktake-locations.md) 附录 A.1 |
+| 逐个提交跑单元测试 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.4 |
+| 用独立的 pi 进程并行审查 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.5 |
+| 草稿 Build 与在其上起新 Agent | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.2 |
+| 本机试跑 `.cursor/` 的环境脚本 | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.4 |
+| Docker 自定义网络不通 | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.5 |
+| 与参考仓比对 Cloud Agent 环境 | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.3 |
+| 在本 VM 中运行 workflow 的步骤 | [PR3 plan](plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.2 |
+| 在 PR 上验证 `publish-image`；从 run 中取结果、核对包与签名；本机核对 `:dev` 的判定 | [PR3 plan](plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.3、A.4、A.6 |
+| 用真实数据重建开发实例；下载立创商城的对账单 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.2、A.3 |
+| 移动或改名文档、改标题后核对引用与链接 | [PR6 plan](plans/2026-12-23-docs-split.md) §4 |
+
 ## 检查
 
 - 改了 spec 或 plan 后，在仓库根目录运行 `python3 tests/tools/docs/check-headings.py [文件…]`：不带参数时检查全部 spec 与 plan，有问题时逐行打印并退出 1。`docs/*.md` 与 `tests/README.md` 同样编号，改了它们时把文件作为参数传入。

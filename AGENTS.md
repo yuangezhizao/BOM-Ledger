@@ -53,6 +53,7 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 | 了解设计决策与 InvenTree 的实测行为 | `docs/superpowers/specs/` 中对应主题的 spec |
 | 改命令的参数、输出或报错，或导入、盘点、部署的做法 | 同步 `docs/` 下对应的文档，索引在 README「文档」 |
 | 写或改说明文档 | 一件事只在一处写正文，其他地方写一句指针；例外是安全警告与本文件中的常用命令。`docs/*.md` 与 `tests/README.md` 的标题编号、新节加在末尾，引用写 §N；README 与各 `AGENTS.md` 不编号，引用写「节名」 |
+| 推送报 `Invalid username or token`、整理提交、并行审查、草稿 Build 等以前用过的做法 | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「可沿用的做法」 |
 | 新增给 agent 的约定 | 本文件只写几乎每个任务都用得到、读代码推不出来的内容，其余写进对应目录的 `AGENTS.md`；本文件不超过 8 KiB |
 
 ## Cursor Cloud specific instructions

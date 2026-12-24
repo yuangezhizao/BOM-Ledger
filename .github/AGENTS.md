@@ -52,4 +52,4 @@
 
 ## 在本机运行 workflow 的步骤
 
-`run:` 只用环境变量，可以在本机原样执行；导出步骤、模拟 `GITHUB_ENV` 的命令见 spec 所链 plan 的附录。官方 compose 写死了 `container_name`，同一台机器上不能同时运行两个一次性实例：在 Cloud Agent 中复现 `test` 前先 `docker compose down` 掉 `~/inventree-dev` 的实例，结束后用 `.cursor/start-inventree.sh` 拉起。
+`run:` 只用环境变量，可以在本机原样执行；导出步骤、模拟 `GITHUB_ENV` 的命令见 [CI plan](../docs/superpowers/plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.2。官方 compose 写死了 `container_name`，同一台机器上不能同时运行两个一次性实例：在 Cloud Agent 中复现 `test` 前先 `docker compose down` 掉 `~/inventree-dev` 的实例，结束后用 `.cursor/start-inventree.sh` 拉起。
