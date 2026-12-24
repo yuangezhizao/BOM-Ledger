@@ -50,28 +50,19 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 
 ## 开发
 
-### 一次性 InvenTree 实例
-
 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
 
-在本仓根目录运行（克隆见下一节）：
+按「安装」克隆本仓库、建好虚拟环境后，在本仓根目录安装开发依赖并准备一次性 InvenTree 实例：
 
 ```bash
+.venv/bin/pip install -e ".[dev]"
 bash scripts/inventree-dev.sh ~/inventree-dev
 (cd ~/inventree-dev && docker compose up -d)
 ```
 
-- 脚本从 InvenTree 的 1.7.6 标签下载官方的 `docker-compose.yml`、`.env`、`Caddyfile`，`.env` 锁定 `INVENTREE_TAG=1.7.6` 并写入开发用管理员账号，再拉取镜像、`invoke update` 初始化数据库；可以重复运行。Cloud Agent 的 `install` 与 CI 用的是同一个脚本。
+- 脚本做什么见脚本中的注释，可以重复运行；Cloud Agent 的 `install` 与 CI 用的是同一个脚本。
 - 官方 `.env` 的站点地址是 `http://localhost`，由 Caddy 监听 80 端口，所以 API 地址就是 `http://localhost`。
 - 开发实例在 `.env` 里直接写管理员账号 `admin` / `dev-admin-pass`，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
 - 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再运行脚本。
-
-### bom-ledger
-
-```bash
-sudo apt install -y python3-venv
-git clone git@github.com:yuangezhizao/BOM-Ledger.git && cd BOM-Ledger
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-```
 
 运行测试、测试的目录与新增约定见 `tests/README.md`。Cursor Cloud Agent 中 `.venv` 与一次性实例已就绪，运行测试的命令见根目录的 `AGENTS.md`。GitHub Actions 在每个指向 `dev` 的 PR 上用同样的一次性实例运行全部测试（`.github/AGENTS.md`）。
