@@ -11,7 +11,7 @@
 
 ## 项目
 
-- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城订单导入 InvenTree；用法见 [`README.md`](README.md)。
+- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城订单导入 InvenTree；用法见 [`README.md`](README.md)，其「文档」一节是 `docs/` 下各文档的索引。
 - InvenTree 是库存账的唯一来源，本工具不保存库存数量，也没有本地状态。
 - 真实订单导出与 BOM 不进仓库（导出含收货人），测试只用合成数据；只有 `archive-orders` 生成的 `lcsc/` 归档进仓库，它不含收货人、快递单号与发票号。令牌只经环境变量传入。
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
@@ -20,7 +20,7 @@
 
 - Python 用系统的 3.12，虚拟环境在仓库根目录的 `.venv`，Cloud Agent 的 `install` 已装好开发依赖；分支改了 `pyproject.toml` 时重跑 `.venv/bin/pip install -e ".[dev]"`。
 - 一次性 InvenTree 1.7.6 在 Cloud Agent 启动时自动运行，API 地址 `http://localhost`（[`.cursor/AGENTS.md`](.cursor/AGENTS.md)）；不在 Cloud Agent 中时按 README「开发」自建。
-- 运行全部测试（取令牌必须带唯一的 `name`，否则只有第一次返回令牌；不设置这三个变量时只跑单元测试）：
+- 运行全部测试（取令牌的 `name` 必须唯一，原因见 [`tests/README.md`](tests/README.md) §1；不设置这三个变量时只跑单元测试）：
 
 ```bash
 export INVENTREE_API_HOST=http://localhost BOM_LEDGER_TEST_INSTANCE=1
@@ -30,7 +30,7 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 
 - 测试的目录、分类与新增约定见 [`tests/README.md`](tests/README.md)。一次性实例导入了真实订单后，集成测试会报错停止，改看 CI。
 - 新增或修改 shell 脚本先跑 `shellcheck -x -P SCRIPTDIR <脚本>`，要求 0 条（含 style 级）。
-- 改了 spec 或 plan 跑 `python3 tests/tools/docs/check-headings.py`（[`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「检查」，CI 同样检查）；改了 `.cursor/` 或 `scripts/inventree-dev.sh` 按 `.cursor/AGENTS.md`「验证」一条验证。plan 另有要求时以 plan 为准。
+- 改了 spec 或 plan 跑 `python3 tests/tools/docs/check-headings.py`，改了 `docs/*.md` 或 `tests/README.md` 时把文件作为参数传入（[`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「检查」，CI 同样检查）；改了 `.cursor/` 或 `scripts/inventree-dev.sh` 按 `.cursor/AGENTS.md`「验证」一条验证。plan 另有要求时以 plan 为准。
 - CI 在指向 `dev` 的 PR 每次推送、`dev` 上不只改 `.md` 的推送、每月定时与手动触发时运行全部测试，集成测试必须全部运行、不能 skipped；`dev` 上通过后发布运行镜像。同一 PR 的新推送会取消正在运行的 CI，只改文档的修订尽量攒到一起推送。
 
 ## 提交约定
@@ -51,6 +51,9 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 | 写或改 `docs/superpowers/` 下的 spec、plan | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) |
 | 写或改测试 | [`tests/README.md`](tests/README.md) |
 | 了解设计决策与 InvenTree 的实测行为 | `docs/superpowers/specs/` 中对应主题的 spec |
+| 改命令的参数、输出或报错，或导入、盘点、部署的做法 | 同步 `docs/` 下对应的文档，索引在 README「文档」 |
+| 写或改说明文档 | 一件事只在一处写正文，其他地方写一句指针；例外是安全警告与本文件中的常用命令。`docs/*.md` 与 `tests/README.md` 的标题编号、新节加在末尾，引用写 §N；README 与各 `AGENTS.md` 不编号，引用写「节名」 |
+| 推送报 `Invalid username or token`、整理提交、并行审查、草稿 Build 等以前用过的做法 | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md)「可沿用的做法」 |
 | 新增给 agent 的约定 | 本文件只写几乎每个任务都用得到、读代码推不出来的内容，其余写进对应目录的 `AGENTS.md`；本文件不超过 8 KiB |
 
 ## Cursor Cloud specific instructions

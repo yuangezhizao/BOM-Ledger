@@ -12,7 +12,7 @@
 ## 全部测试（`test`）
 
 - **实例**：`scripts/inventree-dev.sh "$RUNNER_TEMP/inventree-dev"` 准备一次性 InvenTree，`scripts/inventree-plugin.sh` 复制条码插件，再 `docker compose up -d --wait`；插件由集成测试与冒烟中的 `setup` 启用。脚本与 README「开发」、`.cursor/install.sh` 共用，版本号与开发用管理员账号只改脚本一处；改了它还要按 [`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」做草稿 Build。
-- **令牌**：带唯一的 `name`（`ci-<run_id>-<run_attempt>`）请求，不带时只有第一次返回令牌；取到后先 `::add-mask::`，取不到时打印响应（其中没有令牌）并失败。
+- **令牌**：带唯一的 `name`（`ci-<run_id>-<run_attempt>`）请求，原因见 [`tests/README.md`](../tests/README.md) §1；取到后先 `::add-mask::`，取不到时打印响应（其中没有令牌）并失败。
 - **测试**：根 `AGENTS.md` 的命令另加 `-rs --junitxml`。集成测试在缺环境变量或实例异常时会 skipped、退出码仍为 0，所以用 JUnit XML 核对 skipped 为 0、集成测试运行数不少于 `--collect-only -m integration` 收集到的数；新增 `skip` 的测试会让这一步失败，要先改核对。
 - **失败时**：`📋 实例日志` 折叠打印 `docker compose ps -a` 与每个容器最后 200 行日志。实例起不来先看 `inventree-server` 与 `inventree-db`；`invoke update` 失败多是拉取镜像或 PyPI 的瞬时故障，重跑即可。
 - **外部依赖**：每次从 GitHub raw 下载 InvenTree 的三个文件、从 Docker Hub 拉取约 2.0 GB 镜像、从 PyPI 安装依赖。`postgres:17`、`redis:7-alpine`、`caddy:alpine` 是会前移的标签，月度运行用来尽早发现它们带来的变化。
@@ -30,7 +30,7 @@
 ## 其他 job 与 workflow
 
 - **`🐚 ShellCheck`**：对 `git ls-files '*.sh'` 的全部脚本执行 `shellcheck -x -P SCRIPTDIR`，要求 0 条（含 style 级）；仓库中的脚本都由本仓维护，不排除目录。
-- **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py` 与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
+- **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py`（默认的 spec 与 plan，另对 `docs/*.md` 与 `tests/README.md` 运行一次）与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
 - **`📏 检查根 AGENTS.md 的体积`**（`agents-md-size.yml`）：`dev` 的推送与指向 `dev` 的 PR 中改了根 [`AGENTS.md`](../AGENTS.md) 时触发，超过 8,192 字节时失败。它单独成 workflow，因为主 workflow 的 `paths-ignore: '**.md'` 会让只改 `AGENTS.md` 的 `dev` 推送不触发。超限时先按 lvgl 仓的[放置原则](https://github.com/yuangezhizao/luckfox_pico_lvgl_example/blob/11497f3d57d1e74eeade30a07e79a19c0f7f2369/docs/superpowers/specs/2026-11-01-lvgl-example-agents-md-slim-design.md) §3.1 把内容移到子目录说明或代码注释。
 - **`🐳 构建 .cursor/Dockerfile（不推送）`**（`cloud-env-image.yml`）：改了 `.cursor/Dockerfile` 或本 workflow 的 PR 与 `dev` 推送、每月 1 日（无缓存）与手动触发时，`docker build --check` 后构建一次、不推送，核对默认用户、`python3 -m venv`、markdown-it-py、Docker、Compose、ShellCheck、Tailscale 与 `sudo -n`。它只证明 Dockerfile 能构建，平台的 `install`、`start` 与快照仍要用草稿 Build 验证（[`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」）。apt 报某个包 `404  Not Found` 多是 Ubuntu 镜像同步中的瞬时不一致，Dockerfile 没改时先重跑（2026-12-16 遇到过一次，重跑即通过）。
 
@@ -52,4 +52,4 @@
 
 ## 在本机运行 workflow 的步骤
 
-`run:` 只用环境变量，可以在本机原样执行；导出步骤、模拟 `GITHUB_ENV` 的命令见 spec 所链 plan 的附录。官方 compose 写死了 `container_name`，同一台机器上不能同时运行两个一次性实例：在 Cloud Agent 中复现 `test` 前先 `docker compose down` 掉 `~/inventree-dev` 的实例，结束后用 `.cursor/start-inventree.sh` 拉起。
+`run:` 只用环境变量，可以在本机原样执行；导出步骤、模拟 `GITHUB_ENV` 的命令见 [CI plan](../docs/superpowers/plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.2。官方 compose 写死了 `container_name`，同一台机器上不能同时运行两个一次性实例：在 Cloud Agent 中复现 `test` 前先 `docker compose down` 掉 `~/inventree-dev` 的实例，结束后用 `.cursor/start-inventree.sh` 拉起。

@@ -139,7 +139,7 @@ jobs:
           [ "${got}" = "${want}" ] || { echo "::error::--version 为「${got}」，应为「${want}」"; exit 1; }
           uid=$(docker run --rm --entrypoint id "${IMAGE}" -u)
           [ "${uid}" = 1000 ] || { echo "::error::运行镜像的 uid 为 ${uid}，应为 1000"; exit 1; }
-          # 与 README「运行镜像」相同：加入实例的 compose 网络，直连 inventree-server:8000
+          # 与 docs/deploy.md §5 相同：加入实例的 compose 网络，直连 inventree-server:8000
           run=(docker run --rm --network "${INVENTREE_NETWORK}" -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN)
           out=$("${run[@]}" "${IMAGE}" setup)
           echo "setup：${out}"
@@ -342,7 +342,7 @@ jobs:
 
   doc-check:
     name: 📝 文档检查
-    # 按 docs/superpowers/AGENTS.md 检查全部 spec 与 plan 的编号，并运行检查器自身的样例；每次都完整运行，不按改动文件跳过
+    # 按 docs/superpowers/AGENTS.md 检查全部 spec 与 plan、docs/*.md 与 tests/README.md 的编号，并运行检查器自身的样例；每次都完整运行，不按改动文件跳过
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -372,4 +372,6 @@ jobs:
           python3 --version
           python3 -c 'import markdown_it; print("markdown-it-py", markdown_it.__version__)'
           python3 tests/tools/docs/check-headings.py
+          # 说明文档同样编号（根 AGENTS.md 去向表）；脚本与其他仓共用，默认只查 spec 与 plan，这里另传文件
+          python3 tests/tools/docs/check-headings.py docs/*.md tests/README.md
           bash tests/tools/docs/check-samples.sh

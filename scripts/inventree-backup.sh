@@ -4,7 +4,7 @@ set -euo pipefail
 # 把 InvenTree 实例的数据库与上传文件备份到 rclone 目标（docs/superpowers/specs/2026-12-22-stocktake-locations-design.md §3.6）。
 # 用法：bash scripts/inventree-backup.sh [--force] <实例目录> <rclone 目标>，如 ~/inventree-dev r2:static/bom-ledger/backup/inventree
 # Cloud Agent 不活跃时 VM 休眠，固定时刻的 cron 可能错过，所以由 cron 每小时运行：目标中 6 小时内已有备份文件时跳过，
-# --force 不跳过，盘完一批后手动运行。目标中 30 天以前的文件删去。恢复见 README「部署」。
+# --force 不跳过，盘完一批后手动运行。目标中 30 天以前的文件删去。恢复见 docs/deploy.md §4。
 force=0
 if [[ ${1:-} == --force ]]; then
   force=1
