@@ -19,6 +19,7 @@
   - Task 放在单独的 Task 章（如 `## 4. Tasks`），Task 以外的小节照常编号，不与 Task 混在同一章。
   - 执行中途插入 Task 时按位置插入，后面的 Task 顺延并同步引用。
   - 精简 plan 时保留已完成 Task 的标题，正文换成落地指针；不删 Task、不重新编号，因为其他文档、提交说明与检查样例会引用 Task 号。
+- **plan 开头**：`> **For agentic workers:**` 一行照 superpowers writing-plans 模板的原文，不写本仓的例外（根 `AGENTS.md`「优先级」已写）；状态写在 `**Spec:**` 之后的 `**状态：**` 一行，与 spec 的「状态」对应；某个 PR 自己的执行要求写进 Global Constraints。
 - **附录**：写成 `## 附录 A`，附录内小节写成 `### A.1`，与正文分开编号。
 - **QA**：
   - 设计决策写成 QA 条目，标题用加粗的 `**Q1. …**`，从 Q1 连续编号。
@@ -32,7 +33,7 @@
 - **检查样例的原文不变**：`tests/tools/docs/check-samples.sh` 的 `mk` 样例会替换某两份文档中的原文，改写这两份文档时保留这些原文。
 - **信息不删**：只删被推翻的中间状态与按轮次罗列经过的段落；改写后运行 `python3 tests/tools/docs/compare-tokens.py <改写前的提交> <文件…>`，逐条确认缺失项是写法变化还是漏掉。
 - **单独提交**：只改结构的提交与改事实的提交分开。
-- **合并后的状态与引用**：PR 合并后，下一个 PR 顺带把它的 spec「状态」与 plan 开头说明中的「未合并」改为「已合并（PR #N，合并提交 `xxx`）」，其余不变。被引用的文档或章节搬走时，只改指路的引用（告诉读者去哪里找）；记录当时改了什么的引用不改，当时的版本在 git 中可查。
+- **合并后的状态与引用**：PR 合并后，下一个 PR 顺带把它的 spec「状态」与 plan「状态」中合并前的说法（如「已实施，PR 已改为 ready、未合并」）整句换成「已合并（PR #N，合并提交 `xxx`）」，其余不变。被引用的文档或章节搬走时，只改指路的引用（告诉读者去哪里找）；记录当时改了什么的引用不改，当时的版本在 git 中可查。
 - **范例**：[rknn_model_zoo 仓的 Cloud Agent 环境 spec](https://github.com/yuangezhizao/rknn_model_zoo/blob/dev/docs/superpowers/specs/2026-11-30-rknn-model-zoo-cloudagent-env-design.md) 的 Q5 与 §3.4；更多见 [yuangezhizao/rknn-toolkit2](https://github.com/yuangezhizao/rknn-toolkit2) 仓的 CI spec Q2 与 §3.4。
 
 ## 可沿用的做法

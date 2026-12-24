@@ -1,6 +1,6 @@
 # BOM-Ledger — Cloud Agent 环境实施计划
 
-> **For agentic workers:** The author has agreed that this repo need not strictly follow the superpowers execution workflow (root `AGENTS.md` 「优先级」). Implement this plan inline in the current session, task-by-task in the order below; independent checks are the fresh Agent in Task 8 and the read-only review in Task 9. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 以 rknn_model_zoo 仓 `dev` `0c07ec0` 的 Cloud Agent 环境为底，为本仓加上配置即代码的环境：开机即有装好开发依赖的 `.venv` 与运行中的一次性 InvenTree 1.7.6；另加 `bom-ledger` 的运行镜像；合并前用草稿 Build 与新 Agent 验证。
 
@@ -10,10 +10,13 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md`](../specs/2026-12-14-bom-ledger-cloudagent-env-design.md)（下称 spec）
 
+**状态：** 已合并（PR [#2](https://github.com/yuangezhizao/BOM-Ledger/pull/2)，合并提交 `16ae25b`）；Task 1–9 已完成，剩下作者在合并后核对的 Task 10。
+
 ---
 
 ## 1. Global Constraints
 
+- 在当前会话中按 Task 顺序执行；独立的核对是 Task 8 的新 Agent 与 Task 9 的只读审查。
 - 分支 `cursor/cloudagent-env-953a`，起点 `dev` `92f57cf`；PR 指向 `dev`，执行者不合并。
 - 参考源取 rknn_model_zoo 仓 `dev` `0c07ec0`，下称参考仓（spec §2.2）。
 - 不改 `src/`、`tests/` 下的代码；`git add` 只写明确的路径。

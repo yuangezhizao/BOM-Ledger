@@ -1,6 +1,6 @@
 # BOM-Ledger — GitHub Actions CI 实施计划
 
-> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）；按下面的 Task 顺序执行，复选框（`- [ ]`）用于跟踪。Task 1–11 已完成，剩下作者执行的项（Task 12）。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 为本仓新增 GitHub Actions：runner 上起一次性 InvenTree 1.7.6 运行全部测试（实例由新的共用脚本 `scripts/inventree-dev.sh` 准备）、运行镜像的冒烟与发布到 GHCR 并 attest、ShellCheck、文档检查（脚本入库）、根 `AGENTS.md` 体积检查、`.cursor/Dockerfile` 的构建检查，以及 `.github/AGENTS.md` 与相关说明。
 
@@ -9,6 +9,8 @@
 **Tech Stack:** GitHub Actions（`ubuntu-24.04`）、GHCR、`actions/checkout@v7`、`actions/attest@v4`、`docker/login-action@v4`、`docker/setup-buildx-action@v4`、`docker/metadata-action@v6`、`docker/build-push-action@v7`、Docker Compose、InvenTree 1.7.6 官方 Compose、Python 3.12 与 pytest、bash、ShellCheck、actionlint、markdown-it-py。
 
 **Spec:** [`docs/superpowers/specs/2026-12-16-bom-ledger-github-actions-ci-design.md`](../specs/2026-12-16-bom-ledger-github-actions-ci-design.md)（下称 spec）
+
+**状态：** 已合并（PR [#3](https://github.com/yuangezhizao/BOM-Ledger/pull/3)，合并提交 `2992088`）；Task 1–11 已完成，剩下作者执行的项（Task 12）。
 
 ---
 

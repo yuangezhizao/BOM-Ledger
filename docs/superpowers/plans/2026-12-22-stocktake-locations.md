@@ -1,6 +1,6 @@
 # BOM-Ledger — 期初盘点与元件柜格位实施计划
 
-> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）。已合并（PR [#5](https://github.com/yuangezhizao/BOM-Ledger/pull/5)，合并提交 `ea3c02a`）；Task 1–9 已完成，合并前审查的结果见 §5.4，合并后待办见 §7。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据、偏离、未入库的事项与可沿用的命令。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 让作者用官方 App 扫抽屉标签与立创袋子完成期初盘点：服务器插件把袋码解析成库存项，`setup` 建 45 个抽屉库位并改设置，`labels` 生成咕咕机标签，App 由本仓库的 workflow 编译，实例定时备份到 R2。
 
@@ -9,6 +9,8 @@
 **Tech Stack:** Python 3.12、inventree 0.25.1、click、qrcode 8.3.1、Pillow 13.0.0、pytest；InvenTree 1.7.6（`BarcodeMixin`）；Flutter 3.41.6（inventree-app 1.1.0 的 `.fvmrc`）；rclone 1.76.1；GitHub Actions。
 
 **Spec:** [`docs/superpowers/specs/2026-12-22-stocktake-locations-design.md`](../specs/2026-12-22-stocktake-locations-design.md)（下称 spec）
+
+**状态：** 已合并（PR [#5](https://github.com/yuangezhizao/BOM-Ledger/pull/5)，合并提交 `ea3c02a`）；Task 1–9 已完成，合并前审查的结果见 §5.4，合并后待办见 §7。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据、偏离、未入库的事项与可沿用的命令。
 
 ---
 

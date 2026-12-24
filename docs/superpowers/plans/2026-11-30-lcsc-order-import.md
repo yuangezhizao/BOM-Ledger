@@ -1,6 +1,6 @@
 # BOM-Ledger — 立创订单入库实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 交付命令行工具 `bom-ledger` 的第一部分：`setup` 初始化 InvenTree 的库位、供应商与分类，`import-orders` 把立创商城「导出物料明细」导入为零件、供应商零件与采购单，已签收的收货入库，其余按立创状态记为在途。
 
@@ -9,6 +9,8 @@
 **Tech Stack:** Python ≥ 3.12（用户在 Ubuntu 24.04 上用系统自带的 3.12）；inventree 0.25.1（InvenTree 官方 Python 库）；click 8.5.1；openpyxl 3.1.5；xlrd 2.0.2；requests 2.34.2；pytest 9.2.0；xlwt 1.3.0（开发依赖，测试中生成 `.xls`）；hatchling 1.33.0（构建后端）；InvenTree 1.7.6（官方 Docker Compose）。
 
 **Spec:** [`docs/superpowers/specs/2026-11-30-lcsc-order-import-design.md`](../specs/2026-11-30-lcsc-order-import-design.md)（下称 spec）
+
+**状态：** 已合并（PR [#1](https://github.com/yuangezhizao/BOM-Ledger/pull/1)，合并提交 `92f57cf`）；Task 1–17 已完成，验证证据见 §6，偏离见 §7。
 
 ---
 
