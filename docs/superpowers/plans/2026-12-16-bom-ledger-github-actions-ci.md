@@ -87,7 +87,7 @@
 - [x] 合并前：在 Cursor 中触发草稿 Build（`refs` 指向本分支）：作者于 2026-12-16 触发，结果为 Succeeded（V3）。
 - [ ] 在该 Build 上起新 Agent，按 PR2 plan 附录 A.2 核对：本 PR 未在 Cursor 中开发，作者暂不核对，下次在 Cursor 中开发时补做。
 - [x] 在 GHCR 包页面删除 V5 的临时 tag `pr-3-…`：作者已删除。
-- [ ] 合并后（V7）：`push(dev)` 推送 `dev` 与 `sha-` 两个 tag 并 attest；服务器上匿名拉取、运行 `--version`，用 README 的命令核对签名（含 `--signer-workflow`）。
+- [ ] 合并后（V7）：`push(dev)` 推送 `dev` 与 `sha-` 两个 tag 并 attest；服务器上匿名拉取、运行 `--version`，用 `docs/deploy.md` §5 的命令核对签名（含 `--signer-workflow`）。
 
 ## 5. 验证证据
 

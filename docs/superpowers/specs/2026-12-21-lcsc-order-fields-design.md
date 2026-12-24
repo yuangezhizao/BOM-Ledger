@@ -1,7 +1,7 @@
 # BOM-Ledger — 立创订单字段补全设计规格
 
 - **日期**：2026-12-21
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q12 均已定；真实数据的验证与合并前审查见 plan §5；Tailscale 由作者在 MacBook 上核对，新 Agent 中的核对作者决定不做（plan §6、§7）
+- **状态**：已合并（PR [#4](https://github.com/yuangezhizao/BOM-Ledger/pull/4)，合并提交 `7318534`）；Q1–Q12 均已定；真实数据的验证与合并前审查见 plan §5；Tailscale 由作者在 MacBook 上核对，新 Agent 中的核对作者决定不做（plan §6、§7）
 - **分支**：`pi/lcsc-order-fields`，起点 `origin/dev` `2992088`（PR [#3](https://github.com/yuangezhizao/BOM-Ledger/pull/3) 合入），PR [#4](https://github.com/yuangezhizao/BOM-Ledger/pull/4)
 - **范围来源**：
   - 作者 2026-12-21 发现立创商城「我的订单」除「导出物料明细」外，每张订单还有一个「导出」按钮，要求对比两者的字段，判断是否要追加单订单导出，并与 InvenTree 的字段逐个对齐、查漏补缺。
@@ -187,7 +187,7 @@ PR1 只从「导出物料明细」（下称对账单）的 28 列中取了 12 �
 
 一次性实例默认只认 `Host: localhost`。改两处配置后，Tailscale IP、短名与 MagicDNS 全名（`<节点名>.<tailnet>.ts.net`）都可以打开网页、登录与写入。
 
-- **代理**：官方 Caddyfile 的站点地址取自 `INVENTREE_SITE_URL="http://localhost"`，Host 不匹配时 Caddy 返回空的 200。把代理容器的 `INVENTREE_SITE_URL` 覆盖为 `http://` 后接受任意主机名，与 README「部署」中的覆盖相同。
+- **代理**：官方 Caddyfile 的站点地址取自 `INVENTREE_SITE_URL="http://localhost"`，Host 不匹配时 Caddy 返回空的 200。把代理容器的 `INVENTREE_SITE_URL` 覆盖为 `http://` 后接受任意主机名，与 `docs/deploy.md` §1 中的覆盖相同。
 - **服务端**：InvenTree 的中间件检查访问地址与 `SITE_URL` 是否一致，不一致时网页返回 500「INVE-E7」；`/api/` 与认证接口不检查。
   - 可信来源（`INVENTREE_TRUSTED_ORIGINS`）多于 1 项时，改为检查访问的主机是否在可信来源中，支持 `*.域名` 的通配，所以 `http://*.ts.net` 覆盖全部 MagicDNS 全名；IP 与短名无法通配，要逐个写入。
   - 加入可信来源后，Chrome 经 IP 打开登录页、登录并进入 Dashboard，说明前端不依赖 `SITE_URL`。
@@ -463,7 +463,7 @@ IP 与短名要等 Tailscale 起来后才追加，其余覆盖在启动 InvenTre
 
 **Q12. 采购单总价的尾差**
 
-结论：不处理，在 README「在 InvenTree 中查看」中说明原因（§2.4）。
+结论：不处理，在 `docs/orders.md` §4 中说明原因（§2.4）。
 
 - 备选：
   - A：不处理。

@@ -1,7 +1,7 @@
 # BOM-Ledger — 立创订单入库设计规格
 
 - **日期**：2026-11-30
-- **状态**：已实施，待合并，验证证据与偏离原因见 plan（§6、§7）；cn-tx-bj3-c9 上的部署待合并后由作者按 README 完成
+- **状态**：已合并（PR [#1](https://github.com/yuangezhizao/BOM-Ledger/pull/1)，合并提交 `92f57cf`），验证证据与偏离原因见 plan（§6、§7）；cn-tx-bj3-c9 上的部署待作者按 `docs/deploy.md` 完成
 - **分支**：`cursor/bom-ledger-mvp-c056`，起点 `dev` `d052f01`，PR [#1](https://github.com/yuangezhizao/BOM-Ledger/pull/1)
 - **范围来源**：作者要求为 OSHWHub（立创开源硬件平台）复刻项目建物料台账，以 InvenTree 为唯一的库存账。本 PR 只做立创商城订单入库，其余功能放后续 PR（§3.5）
 - **参考实现**：
@@ -235,7 +235,7 @@ stateDiagram-v2
 
 - 期初实物盘点与元件柜格位登记，可能要开发扫码 App（Q2）。
 - 嘉立创开放平台的「元器件&MRO」审核通过后，评估改用订单接口代替手工导出（Q4）。
-- 命令超过 5 个，或 README 的「命令参考」超过一屏时，拆出 `docs/cli.md`，README 只留指针。命令少时放在 README，紧挨部署与日常流程，改命令时不易漏改。
+- 已由 PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6) 完成（[文档拆分 spec](2026-12-23-docs-split-design.md)）：命令超过 5 个，或 README 的「命令参考」超过一屏时，拆出 `docs/cli.md`，README 只留指针。命令少时放在 README，紧挨部署与日常流程，改命令时不易漏改。
 
 先做功能、后做环境与 CI，因为仓库还没有代码时，环境与 CI 无从验证；照 rknn-toolkit2 先环境、再 CI、再功能的顺序不采用。本仓库只提交本 PR 的 spec 与 plan，其余功能的调研与设计草稿暂存在仓库外，开对应 PR 时再整理入库。
 
@@ -351,7 +351,7 @@ stateDiagram-v2
   - 备选 C：设为 `>=3.12`，同时在 3.12 与 3.15 上跑测试。代价：CI 矩阵翻倍。
   - 答：选 B。
 - **运行位置**：
-  - 开发与目前的部署：在 Ubuntu 24.04 上用系统 Python 3.12，InvenTree 都用容器（README「部署」「开发」）。
+  - 开发与目前的部署：在 Ubuntu 24.04 上用系统 Python 3.12，InvenTree 都用容器（`docs/deploy.md`、README「开发」）。
   - 服务器上运行：用 `python:3.12-slim` 容器，不装 uv，在 Cloud Agent 环境的 PR 中实现（§3.5）。
   - 理由：那个 PR 本来就要在镜像里起容器化的 InvenTree，bom-ledger 的容器可以与它一起验证。
   - 代价：Cloud Agent 的开发镜像与 bom-ledger 的运行镜像用途不同，要分别定义，不能合成一个。

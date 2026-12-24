@@ -32,6 +32,7 @@
 - **检查样例的原文不变**：`tests/tools/docs/check-samples.sh` 的 `mk` 样例会替换某两份文档中的原文，改写这两份文档时保留这些原文。
 - **信息不删**：只删被推翻的中间状态与按轮次罗列经过的段落；改写后运行 `python3 tests/tools/docs/compare-tokens.py <改写前的提交> <文件…>`，逐条确认缺失项是写法变化还是漏掉。
 - **单独提交**：只改结构的提交与改事实的提交分开。
+- **合并后的状态与引用**：PR 合并后，下一个 PR 顺带把它的 spec「状态」与 plan 开头说明中的「未合并」改为「已合并（PR #N，合并提交 `xxx`）」，其余不变。被引用的文档或章节搬走时，只改指路的引用（告诉读者去哪里找）；记录当时改了什么的引用不改，当时的版本在 git 中可查。
 - **范例**：[rknn_model_zoo 仓的 Cloud Agent 环境 spec](https://github.com/yuangezhizao/rknn_model_zoo/blob/dev/docs/superpowers/specs/2026-11-30-rknn-model-zoo-cloudagent-env-design.md) 的 Q5 与 §3.4；更多见 [yuangezhizao/rknn-toolkit2](https://github.com/yuangezhizao/rknn-toolkit2) 仓的 CI spec Q2 与 §3.4。
 
 ## 检查

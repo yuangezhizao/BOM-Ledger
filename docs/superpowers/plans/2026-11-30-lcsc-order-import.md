@@ -289,7 +289,7 @@ click、pytest 与构建依赖 hatchling 的版本改动并入 Task 1 的提交�
 
 ## 附录 A
 
-只留以后还会用到、容易踩坑且不易自己写出的命令，都在本仓根目录运行。部署、安装与一次性实例的命令见 `README.md`。
+只留以后还会用到、容易踩坑且不易自己写出的命令，都在本仓根目录运行。部署的命令见 `docs/deploy.md`，安装与一次性实例的命令见 `README.md`。
 
 ### A.1 整理提交
 
@@ -320,7 +320,7 @@ done
 
 Cursor 云端 VM 的 legacy iptables 表中默认存在 `FORWARD` 丢包策略（推断为平台写入）：Docker 用 Ubuntu 24.04 默认的 nft 后端时，compose 建的自定义网络中容器之间不通（docker0 正常），README「开发」的命令起不来；按 Cursor 文档「Running Docker」把 iptables 切到 legacy 后原样可用，Cloud Agent 环境的镜像已这样配置（[`2026-12-14-bom-ledger-cloudagent-env-design.md`](../specs/2026-12-14-bom-ledger-cloudagent-env-design.md) §2.6）。后端不能切换时，改用下面的 host 网络写法（spec §3.4）。§6 的验证证据都在这样的实例上得到。
 
-在 README「开发」的 `invoke update` 之前执行：
+先按 README「开发」运行一次 `scripts/inventree-dev.sh`：它下载好 `.env` 等文件后，在 `invoke update` 处因网络不通失败。在实例目录中执行下面的命令，再重新运行脚本；文件已在且版本相同时脚本不再下载，`docker compose` 自动加载覆盖文件：
 
 ```bash
 sed -i -e 's/^INVENTREE_DB_HOST=.*/INVENTREE_DB_HOST=127.0.0.1/' -e 's/^INVENTREE_CACHE_HOST=.*/INVENTREE_CACHE_HOST=127.0.0.1/' -e 's|^INVENTREE_SITE_URL=.*|INVENTREE_SITE_URL="http://localhost:8080"|' .env

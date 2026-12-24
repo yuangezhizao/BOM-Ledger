@@ -1,6 +1,6 @@
 # BOM-Ledger — 期初盘点与元件柜格位实施计划
 
-> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）。已实施，PR 已改为 ready、未合并；Task 1–9 已完成，合并前审查的结果见 §5.4，合并后待办见 §7。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据、偏离、未入库的事项与可沿用的命令。
+> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）。已合并（PR [#5](https://github.com/yuangezhizao/BOM-Ledger/pull/5)，合并提交 `ea3c02a`）；Task 1–9 已完成，合并前审查的结果见 §5.4，合并后待办见 §7。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据、偏离、未入库的事项与可沿用的命令。
 
 **Goal:** 让作者用官方 App 扫抽屉标签与立创袋子完成期初盘点：服务器插件把袋码解析成库存项，`setup` 建 45 个抽屉库位并改设置，`labels` 生成咕咕机标签，App 由本仓库的 workflow 编译，实例定时备份到 R2。
 
@@ -138,7 +138,7 @@ CI 以 PR 的最新检查为准（run 90 天后连同摘要一起删除，不在
 
 ## 7. 未入库的事项
 
-- 合并后在 Actions 页对 `dev` 手动运行 `InvenTree App`：核对 `android` 进入 `app-signing`、APK 不带 `-testkey`、摘要中的证书为 `5c67858c…`，即正式签名的路径（spec Q10）。
+- 已完成：作者在 `dev` 上手动运行 `InvenTree App`（2026-12-23），APK 不带 `-testkey`、证书为 `5c67858c…`，正式签名的路径可用（spec Q10）。
 - `dev` 没有分支保护，能直接推送 `dev` 的人仍能拿到签名密钥；是否加保护另议（spec Q10）。
 - 正式签名时 keystore 挂进联网的编译容器，上游源码、依赖或 Flutter 镜像被攻破时可被读取；作者决定不在本 PR 处理，要加强时按 spec Q10 拆出隔离的签名步骤，PR 中的讨论保留为未解决。
 - PR 上的 iOS 编译不能在 arm64 排不到时自动换 Intel，只能重跑或手动触发时选 `macos-26-intel`（`.github/AGENTS.md`「InvenTree App」）。
@@ -146,13 +146,8 @@ CI 以 PR 的最新检查为准（run 90 天后连同摘要一起删除，不在
 - 淘宝买的料的导入与建档规则（spec Q6）。
 - Cloud Agent 的 `start` 不装插件，新 Agent 的空实例跑集成测试前要手动运行 `scripts/inventree-plugin.sh`（spec §3.3）。
 - cn-tx-bj3-c9 的正式实例：盘点流程跑通后再定（spec Q8）。
-- 文档去重，本 PR 合并后另开只改文档的 PR：
-  - 在根 `AGENTS.md` 的去向表中加规则：一件事只在一处写正文，其他地方写一句指针；例外是安全警告与根 `AGENTS.md` 中的常用命令。
-  - 「集成测试只能指向一次性实例」在根 `AGENTS.md`、README「开发」、`tests/README.md` §5 各有一份：安全警告，按例外保留。
-  - 运行全部测试的命令与「取令牌带唯一 `name`」在根 `AGENTS.md` 与 `tests/README.md` §1：命令按例外留在根 `AGENTS.md`，说明只在 `tests/README.md`。
-  - `scripts/inventree-dev.sh` 做什么，在 README「开发」、`.cursor/AGENTS.md` 与脚本开头各写一遍：只留脚本开头的注释，另两处写指针。
-  - 拆分 README：本 PR 后 README 有 267 行、21 KB，「命令参考」57 行已超过一屏，满足 PR1 spec §3.5 拆出 `docs/cli.md` 的条件；「部署」96 行混着服务器部署、插件、备份恢复与 App 的安装，拆成 `docs/deploy.md`。README 只留简介、日常流程与盘点，其余写指针。与去重一起做，避免两个 PR 都大改 README。
-  - 本 PR 自己的重复已去掉：App workflow 的输入、产物与保留期只在 `.github/AGENTS.md`；「条码插件不随实例安装」只在 `tests/README.md`；插件与备份脚本的做法只在脚本开头的注释，README 只写用法。
+- 已完成：文档去重与 README 拆分由 PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6) 完成，规则、各组重复的处理与拆分方案见[文档拆分 spec](../specs/2026-12-23-docs-split-design.md) §2.2、§3。
+- 本 PR 自己的重复已去掉：App workflow 的输入、产物与保留期只在 `.github/AGENTS.md`；「条码插件不随实例安装」只在 `tests/README.md`；插件与备份脚本的做法只在脚本开头的注释，README 只写用法。
 
 ## 附录 A
 

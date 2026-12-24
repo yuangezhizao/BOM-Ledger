@@ -1,7 +1,7 @@
 # BOM-Ledger — Cloud Agent 环境设计规格
 
 - **日期**：2026-12-14
-- **状态**：已落地，待合并。V1–V6 通过，合并前审查与复审无遗留问题，验证证据与偏离原因见 plan（§5、§6）；`start` 的自动执行、远程接入与 V7 待合并、改指向 location 后由作者核对
+- **状态**：已合并（PR [#2](https://github.com/yuangezhizao/BOM-Ledger/pull/2)，合并提交 `16ae25b`）。V1–V6 通过，合并前审查与复审无遗留问题，验证证据与偏离原因见 plan（§5、§6）；`start` 的自动执行、远程接入与 V7 待改指向 location 后由作者核对
 - **分支**：`cursor/cloudagent-env-953a`，起点 `dev` `92f57cf`（PR1 合入），PR [#2](https://github.com/yuangezhizao/BOM-Ledger/pull/2)
 - **范围来源**：PR1 spec 的后续 PR 第 1 项（[`2026-11-30-lcsc-order-import-design.md`](2026-11-30-lcsc-order-import-design.md) §3.5、Q8）：Cloud Agent 镜像里能起一次性 InvenTree 供集成测试使用，另提供 `bom-ledger` 的容器。作者要求参考另外 6 个仓的 Cloud Agent 环境 PR #1（§2.2），优先参考最近的一个
 - **参考实现**：rknn_model_zoo 仓 [`dev` `0c07ec0`](https://github.com/yuangezhizao/rknn_model_zoo/tree/0c07ec0)（[PR #1](https://github.com/yuangezhizao/rknn_model_zoo/pull/1) 合入，2026-12-05）的 `.cursor/` 与三份 `AGENTS.md`，下称参考仓
@@ -266,7 +266,7 @@ sequenceDiagram
 | 令牌 | 带唯一的 `name` 请求 `/api/user/token/?name=<名字>`，命令见根 `AGENTS.md`「开发与测试」 |
 | compose 网络 | `inventree_default`，容器内直连 `http://inventree-server:8000` |
 
-- 管理员密码只用于本机的一次性实例，写进仓库没有风险；正式实例用 `invoke superuser`（README「部署」）。
+- 管理员密码只用于本机的一次性实例，写进仓库没有风险；正式实例用 `invoke superuser`（`docs/deploy.md` §1）。
 - 令牌带唯一的 `name`，因为不带时只有第一次返回令牌（§2.4）。
 - 集成测试只能指向这个实例，绝不能指向 cn-tx-bj3-c9（`tests/README.md`「注意」）。
 - 换成全新实例：`docker compose down` 后删除 `inventree-data/`，再执行 `invoke update` 与 `up -d`（README「开发」）。
@@ -279,7 +279,7 @@ sequenceDiagram
 - **安装**：只把 `pyproject.toml` 与 `src/` 复制到 `/tmp/build`，`pip install /tmp/build` 后删掉该目录（`PIP_NO_CACHE_DIR=1`，不留缓存）；依赖版本由 `pyproject.toml` 锁定，构建后端 hatchling 1.33.0 由 pip 的构建隔离下载。
 - **运行**：非 root 用户，工作目录 `/work`，`ENTRYPOINT ["bom-ledger"]`。
 - **`.dockerignore`**：白名单写法，只放行 `pyproject.toml` 与 `src/`。`.venv`、订单导出等不会进入构建上下文，导出含收货人（PR1 spec Q5）。
-- **用法**：在订单导出所在目录运行，容器加入 InvenTree 的 compose 网络 `inventree_default`，直连 `http://inventree-server:8000`，令牌经环境变量传入；命令见 README「部署 → bom-ledger → 运行镜像」。
+- **用法**：在订单导出所在目录运行，容器加入 InvenTree 的 compose 网络 `inventree_default`，直连 `http://inventree-server:8000`，令牌经环境变量传入；命令见 `docs/deploy.md` §5。
 - 与 `.cursor/Dockerfile` 的区别：后者定义 Cloud Agent 的开发 VM，前者是 `bom-ledger` 的运行镜像，用途不同，分别定义（PR1 spec Q8）。
 
 ### 3.7 文档
@@ -485,7 +485,7 @@ flowchart LR
 - **备选**：改为 `/home/ubuntu/inventree`。
 - **理由**：
   - 与 README「开发」相同，`install.sh` 照搬那一节，Agent 与人看到的是同一个路径。
-  - `-dev` 与 README「部署」在服务器上用的 `~/inventree` 区分开，提示这是集成测试会写入的一次性实例。
+  - `-dev` 与 `docs/deploy.md` 在服务器上用的 `~/inventree` 区分开，提示这是集成测试会写入的一次性实例。
   - 容器名与网络名由 `.env` 的 `COMPOSE_PROJECT_NAME=inventree` 决定（网络为 `inventree_default`），与目录名无关，改名没有功能上的收益。
 - **改名的代价**：两个脚本、`.cursor/AGENTS.md`、README「开发」、spec 与 plan 这 6 个文件中的多处要改，并重做一次草稿 Build。
 - **答**：按推荐，保持。

@@ -1,6 +1,6 @@
 # BOM-Ledger — 立创订单字段补全实施计划
 
-> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）。已实施，PR 已改为 ready、未合并；Task 1–14 已完成，最终审查与偏离另有记录（§5.4、§6）。本 plan 已精简：已完成的 Task 只留落地指针，保留验证证据、偏离、未入库的事项与以后可沿用的命令（§7、附录 A）。
+> **For agentic workers:** 作者同意本仓不必严格遵循 superpowers 的执行流程（根 `AGENTS.md`「优先级」）。已合并（PR [#4](https://github.com/yuangezhizao/BOM-Ledger/pull/4)，合并提交 `7318534`）；Task 1–14 已完成，最终审查与偏离另有记录（§5.4、§6）。本 plan 已精简：已完成的 Task 只留落地指针，保留验证证据、偏离、未入库的事项与以后可沿用的命令（§7、附录 A）。
 
 **Goal:** 让 `import-orders` 把立创商城对账单中目前丢掉的字段写进 InvenTree：品牌与型号建为制造商零件，封装与订单级信息写成参数，运费写成附加行；已签收的订单去掉个人信息后归档为 CSV；一次性实例可经 Tailscale 访问。
 

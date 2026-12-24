@@ -1,7 +1,7 @@
 # BOM-Ledger — GitHub Actions CI 设计规格
 
 - **日期**：2026-12-16
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q13 均已定，V1、V2、V4–V6 已通过（plan §5）；V3 的本机试跑与作者触发的草稿 Build 已通过，新 Agent 中的核对暂缓；合并前审查的结果与不采纳见 plan §5.5；V7 待合并后核对（plan Task 12）
+- **状态**：已合并（PR [#3](https://github.com/yuangezhizao/BOM-Ledger/pull/3)，合并提交 `2992088`）；Q1–Q13 均已定，V1、V2、V4–V6 已通过（plan §5）；V3 的本机试跑与作者触发的草稿 Build 已通过，新 Agent 中的核对暂缓；合并前审查的结果与不采纳见 plan §5.5；V7 待作者核对（plan Task 12）
 - **分支**：`pi/github-actions-ci`，起点 `origin/dev` `16ae25b`（PR [#2](https://github.com/yuangezhizao/BOM-Ledger/pull/2) 合入），PR [#3](https://github.com/yuangezhizao/BOM-Ledger/pull/3)，开发期为草稿
 - **范围来源**：
   - PR1 spec [`2026-11-30-lcsc-order-import-design.md`](2026-11-30-lcsc-order-import-design.md) §3.5 后续 PR 的第 2 项「GitHub Actions CI」。
@@ -364,7 +364,7 @@ flowchart LR
 
 ## 7. 后续
 
-- 合并后核对 V7；服务器上改用 GHCR 的镜像运行 `bom-ledger`（README「运行镜像」）。
+- 合并后核对 V7；服务器上改用 GHCR 的镜像运行 `bom-ledger`（`docs/deploy.md` §5）。
 - CLI 稳定后再定版本号、Git 标签与 Release，`publish-image` 届时加版本号 tag。
 - 跨仓：参考仓列出的是各仓 `build-image` 去掉 `docker/login-action`、uClibc 工具链锁定提交、GHCR 发布改用 environment 保护的凭据（参考 CI spec §7），本仓的 `publish-image` 同样用到 `docker/login-action` 与 GHCR 发布凭据，涉及第一、三项，工具链一项不涉及；§6 中与参考仓相同的两处写法也随各仓一起改。
 - 跨仓：toolkit、rkmpi、rknn 例程、rknn_model_zoo 仓的 `.github/AGENTS.md` 与 workflow 注释同样写「其余排队、不互相取消」，没有说明同组只保留一个等待中的 run（Q12），各仓文档要一起改正。
