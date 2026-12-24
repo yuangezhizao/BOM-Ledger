@@ -30,7 +30,7 @@
 ## 其他 job 与 workflow
 
 - **`🐚 ShellCheck`**：对 `git ls-files '*.sh'` 的全部脚本执行 `shellcheck -x -P SCRIPTDIR`，要求 0 条（含 style 级）；仓库中的脚本都由本仓维护，不排除目录。
-- **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py` 与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
+- **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py`（默认的 spec 与 plan，另对 `docs/*.md` 与 `tests/README.md` 运行一次）与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
 - **`📏 检查根 AGENTS.md 的体积`**（`agents-md-size.yml`）：`dev` 的推送与指向 `dev` 的 PR 中改了根 [`AGENTS.md`](../AGENTS.md) 时触发，超过 8,192 字节时失败。它单独成 workflow，因为主 workflow 的 `paths-ignore: '**.md'` 会让只改 `AGENTS.md` 的 `dev` 推送不触发。超限时先按 lvgl 仓的[放置原则](https://github.com/yuangezhizao/luckfox_pico_lvgl_example/blob/11497f3d57d1e74eeade30a07e79a19c0f7f2369/docs/superpowers/specs/2026-11-01-lvgl-example-agents-md-slim-design.md) §3.1 把内容移到子目录说明或代码注释。
 - **`🐳 构建 .cursor/Dockerfile（不推送）`**（`cloud-env-image.yml`）：改了 `.cursor/Dockerfile` 或本 workflow 的 PR 与 `dev` 推送、每月 1 日（无缓存）与手动触发时，`docker build --check` 后构建一次、不推送，核对默认用户、`python3 -m venv`、markdown-it-py、Docker、Compose、ShellCheck、Tailscale 与 `sudo -n`。它只证明 Dockerfile 能构建，平台的 `install`、`start` 与快照仍要用草稿 Build 验证（[`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」）。apt 报某个包 `404  Not Found` 多是 Ubuntu 镜像同步中的瞬时不一致，Dockerfile 没改时先重跑（2026-12-16 遇到过一次，重跑即通过）。
 

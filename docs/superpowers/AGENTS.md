@@ -37,7 +37,7 @@
 
 ## 检查
 
-- 改了 spec 或 plan 后，在仓库根目录运行 `python3 tests/tools/docs/check-headings.py [文件…]`：不带参数时检查全部 spec 与 plan，有问题时逐行打印并退出 1。
+- 改了 spec 或 plan 后，在仓库根目录运行 `python3 tests/tools/docs/check-headings.py [文件…]`：不带参数时检查全部 spec 与 plan，有问题时逐行打印并退出 1。`docs/*.md` 与 `tests/README.md` 同样编号，改了它们时把文件作为参数传入。
 - 修改检查器时再运行 `bash tests/tools/docs/check-samples.sh`，它是检查器的回归样例，全部符合时末行为「样例 N 个，不符合 0 个」。
 - `check-samples.sh` 的 `mk` 样例改写 [yuangezhizao/BOM-Ledger#1](https://github.com/yuangezhizao/BOM-Ledger/pull/1) 的 spec 与 plan，修改这两份文档中被替换的原文（如 `### Task 7：`、`**Q2. `）时同步调整样例。
 - 三个脚本与 `yuangezhizao/rknn_model_zoo` 仓 `dev` 的同名脚本相同（`check-samples.sh` 只差这两份文档），各仓规则相同；改规则时各仓一起改。
