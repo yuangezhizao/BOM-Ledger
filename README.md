@@ -31,12 +31,12 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | 场景 | 操作 | 详见 |
 | --- | --- | --- |
 | 首次使用 | `bom-ledger setup` | [命令参考](docs/cli.md) |
-| 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` | [立创订单](docs/orders.md) |
-| 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` | [立创订单](docs/orders.md) |
-| 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 | [立创订单](docs/orders.md) |
+| 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` | [采购订单](docs/orders.md) |
+| 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` | [采购订单](docs/orders.md) |
+| 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 | [采购订单](docs/orders.md) |
 | 打印抽屉标签 | `bom-ledger labels --small --out labels/`，在咕咕机 App 中打印 PNG，剪开贴到抽屉把手上 | [期初盘点](docs/stocktake.md) |
 | 期初盘点 | 用 App 扫抽屉标签、再连续扫袋子 | [期初盘点](docs/stocktake.md) |
-| 淘宝采购 | 在 InvenTree 界面录入 | [立创订单](docs/orders.md) |
+| 淘宝采购 | 在 InvenTree 界面录入 | [采购订单](docs/orders.md) |
 
 ## 文档
 

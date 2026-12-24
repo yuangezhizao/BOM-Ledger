@@ -27,7 +27,7 @@ docker compose up -d
 - 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
 - 对外访问：公网 IP 加非标准端口，不启用 HTTPS；令牌与密码经 HTTP 明文传输。
 - 防火墙：只对该端口放行并限制来源 IP，不要放行 443 与 8000；家里宽带 IP 变化后要更新来源 IP。
-- Caddy（compose 自带的反向代理容器 inventree-proxy）在容器内监听的端口取自 `INVENTREE_SITE_URL`：直接写成带端口的地址会与 `INVENTREE_HTTP_PORT` 的映射对不上，所以上面的 override 把代理容器单独覆盖为 `http://`。这个覆盖在桥接网络下尚未实测，部署后先确认能从公网端口打开界面。
+- Caddy（compose 自带的反向代理容器 inventree-proxy）在容器内监听的端口取自 `INVENTREE_SITE_URL`：直接写成带端口的地址会与 `INVENTREE_HTTP_PORT` 的映射对不上，所以上面的 override 把代理容器单独覆盖为 `http://`，在容器内的 80 端口接受任意主机名。这个覆盖已在一次性实例上实测，一次性实例同样用 compose 默认的桥接网络（`docs/superpowers/specs/2026-12-21-lcsc-order-fields-design.md` §2.9）；部署后仍先确认能从公网端口打开界面。
 - 保持 compose 默认的容器网络，不要改成 host 网络。
 - 国内拉取 Docker Hub 镜像不稳定时，给 Docker 守护进程配内网 Windows 机器上的 HTTP 代理，或配置镜像加速。
 - 容器访问不了 PyPI 时 `invoke update` 会失败，改用 `docker compose run --rm inventree-server invoke migrate`，再执行 `docker compose run --rm inventree-server invoke static`。
@@ -42,7 +42,15 @@ docker compose up -d
 
 ## 3. 生成 API 令牌
 
-SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `/api/user/token/`，返回 JSON 中的 `token` 即是。不要从外部经公网发送用户名与密码；具体命令部署时实测后补充。
+SSH 登录 cn-tx-bj3-c9，在服务器本机请求令牌，不要从外部经公网发送用户名与密码：
+
+```bash
+curl -s -u <管理员用户名> "http://localhost:<端口>/api/user/token/?name=bom-ledger-$(date +%s)"
+```
+
+- 只给用户名时 curl 提示输入密码，密码不留在 shell 的历史中；返回 JSON 中的 `token` 即是。
+- `name` 要唯一，原因见 `tests/README.md` §1。
+- 写法与一次性实例、CI 中取令牌的相同，尚未在正式实例上运行；部署时核对。
 
 ## 4. 备份与恢复
 
