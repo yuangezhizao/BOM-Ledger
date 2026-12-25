@@ -11,7 +11,7 @@
 
 ## 项目
 
-- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城订单导入 InvenTree；用法见 [`README.md`](README.md)，其「文档」一节是 `docs/` 下各文档的索引。
+- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城与淘宝的订单导入 InvenTree；用法见 [`README.md`](README.md)，其「文档」一节是 `docs/` 下各文档的索引。
 - InvenTree 是库存账的唯一来源，本工具不保存库存数量，也没有本地状态。
 - 真实订单导出与 BOM 不进仓库（导出含收货人），测试只用合成数据；只有 `archive-orders` 生成的 `lcsc/` 归档进仓库，它不含收货人、快递单号与发票号。令牌只经环境变量传入。
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。

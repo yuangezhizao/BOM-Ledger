@@ -11,8 +11,9 @@ from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
 from bom_ledger.setup_data import CABINET, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
-from bom_ledger.taobao_map import update_map
+from bom_ledger.taobao_map import read_map, update_map
 from bom_ledger.taobao_orders import read_hars
+from bom_ledger.taobao_sync import sync_taobao
 
 
 def _client() -> Client:
@@ -81,6 +82,28 @@ def match_taobao(files, map_path, cache):
     """读取淘宝订单的 HAR，更新「淘宝商品 → 编号」的对应表，查立创编号作候选（不连接 InvenTree）。"""
     r = update_map(map_path, read_hars(list(files)), EdaSearch(cache))
     click.echo(f"商品 {r.total} 种，新增 {r.added}，还没核对完 {r.pending}")
+
+
+_MAP = click.option("--map", "map_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path), help="核对过的对应表 CSV。")
+
+
+@main.command("import-taobao")
+@_HARS
+@_MAP
+@click.option("--account", required=True, help="这些 HAR 所属的淘宝账号，写进采购单参数「淘宝账号」。")
+def import_taobao(files, map_path, account):
+    """按对应表导入一个淘宝账号的订单；还有商品没核对完的订单不导入。"""
+    orders, rows = read_hars(list(files)), read_map(map_path)
+    client = _client()
+    r = sync_taobao(client, ensure_basics(client), orders, rows, account)
+    click.echo(
+        f"订单行 {r.lines}，新建零件 {r.parts_created}，新建采购单 {r.orders_created}，收货 {r.orders_received}，"
+        f"更新状态 {r.states_updated}，取消 {r.orders_cancelled}，写入参数 {r.parameters_written}，写入运费 {r.freight_written}"
+    )
+    if r.orders_changed:
+        click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行：有商品退款，或对应表有改动")
+    if r.pending_orders:
+        click.echo(f"没有导入 {r.pending_orders} 单：其中 {len(r.pending_products)} 种商品在对应表中还没核对完")
 
 
 def _label(loc: dict) -> Label:

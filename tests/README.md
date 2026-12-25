@@ -30,6 +30,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_sheets.py` | `sheets.py` |
 | `unit/test_taobao_orders.py` | `taobao_orders.py` |
 | `unit/test_taobao_map.py` | `taobao_map.py` |
+| `unit/test_taobao_sync.py` | `taobao_sync.py` |
 | `unit/test_eda_search.py` | `eda_search.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -52,7 +53,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
 - `taobao.py`：`item()`、`order()` 与 `write_har()` 生成合成的淘宝订单 HAR，字段的位置与实际返回相同。
 - `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据，实例中有真实订单时 `client` 报错（§5）。
-- `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现 `sync_orders` 用到的接口，状态流转与实测一致（spec §2.3）。
+- `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现两种订单导入用到的接口，状态流转与实测一致（spec §2.3）。
 
 ### 2.1 单元测试覆盖的内容
 
@@ -99,6 +100,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；多份 HAR 取进度更高的一份；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
 - `test_eda_search.py`：结果写进本机缓存；请求失败时不缓存，连续失败 3 次后不再请求。
 - `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
+- `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货时报错；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错。
 
 ### 2.2 集成测试覆盖的内容
 
