@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from bom_ledger.inventree_client import InvenTreeError
+from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, SHIPPED, OrderLine
 from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PLACED, PO_MODEL, receive_outstanding, sync_orders
 from bom_ledger.setup_data import Basics
@@ -19,7 +19,7 @@ class FakeInvenTree:
     """
 
     PATHS = ("part/", "company/", "company/part/", "company/part/manufacturer/", "part/category/", "generic/status/custom/",
-             "order/po/", "order/po-line/", "order/po-extra-line/", "parameter/template/", "parameter/")
+             "order/po/", "order/po-line/", "order/po-extra-line/", "parameter/template/", "parameter/", "stock/location/")
 
     def __init__(self):
         self.rows = {path: [] for path in self.PATHS}
@@ -46,7 +46,7 @@ class FakeInvenTree:
     def list(self, path, **params):
         rows = self.rows[path]
         if path == "company/":
-            return [r for r in rows if r.get("is_manufacturer") == params["is_manufacturer"]]
+            return [r for r in rows if all(r.get(key, False) == value for key, value in params.items())]
         if path in ("parameter/template/", "parameter/"):
             return [r for r in rows if r["model_type"] == params["model_type"]]
         if path == "company/part/manufacturer/":
@@ -62,6 +62,8 @@ class FakeInvenTree:
         if path == "order/po-line/":
             return [r for r in rows if r["order"] == params["order"]]
         return list(rows)
+
+    find_one = Client.find_one
 
     def get(self, path, **params):
         assert path == "contenttype/model/purchaseorder/"
@@ -88,6 +90,7 @@ class FakeInvenTree:
             for item in data["items"]:
                 lines[item["line_item"]]["received"] += float(item["quantity"])
                 po.setdefault("batches", set()).add(item["batch_code"])
+                po.setdefault("locations", []).append(item["location"])
             if all(li["received"] >= float(li["quantity"]) for li in self.list("order/po-line/", order=pk)):
                 po["status"], po["status_custom_key"] = COMPLETE, None
         elif action == "cancel":

@@ -1,6 +1,6 @@
 import pytest
 
-from bom_ledger.setup_data import PLUGIN_SLUG, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import PLUGIN_SLUG, drawer_specs, ensure_basics, ensure_currency, ensure_drawers, ensure_plugin, keep_depleted_stock
 
 pytestmark = pytest.mark.integration
 
@@ -39,6 +39,12 @@ def test_depleted_stock_is_kept(client):
     assert keep_depleted_stock(client) == 0
     assert client.get("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/")["value"] is False
     assert not [i["pk"] for i in client.list("stock/") if i["delete_on_deplete"]]
+
+
+def test_default_currency_is_cny(client):
+    ensure_currency(client)
+    assert ensure_currency(client) is False
+    assert client.get("settings/global/INVENTREE_DEFAULT_CURRENCY/")["value"] == "CNY"
 
 
 def test_drawer_moved_by_the_app_is_moved_back(client, basics):

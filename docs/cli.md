@@ -6,18 +6,22 @@
 
 | 命令 | 参数 | 作用 |
 | --- | --- | --- |
-| `bom-ledger setup` | 无 | 建库位树与元件柜的 45 个抽屉、立创商城供应商与「元件」分类，启用条码插件，库存归零时不删库存项；可重复执行 |
+| `bom-ledger setup` | 无 | 建库位树与元件柜的 45 个抽屉、立创商城供应商与「元件」分类，启用条码插件，库存归零时不删库存项，默认货币设为人民币；可重复执行 |
 | `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
 | `bom-ledger archive-orders <文件…> --out <目录>` | 同上；`--out` 为归档目录 | 把已签收的订单写成 CSV，不连接 InvenTree |
 | `bom-ledger labels [库位名…] --out <目录> [--small]` | 库位名可省；`--out` 为输出目录；`--small` 为把手用的小标签 | 生成咕咕机 GT1 打印的库位标签 PNG |
+| `bom-ledger match-taobao <文件…> --map <对应表>` | 一个或多个淘宝订单的 `.har`；`--map` 不存在时新建；`--cache` 为查询缓存，默认 `~/.cache/bom-ledger/eda.json` | 更新「淘宝商品 → 编号」的对应表，不连接 InvenTree |
+| `bom-ledger import-taobao <文件…> --map <对应表> --account <账号>` | `--account` 写进采购单参数「淘宝账号」 | 按对应表导入一个淘宝账号的订单 |
+| `bom-ledger archive-taobao <文件…> --map <对应表> --account <编号> --out <目录>` | `--account` 只接受数字，归档是公开的，不写昵称 | 把核对完的淘宝订单写成 CSV，不连接 InvenTree |
+| `bom-ledger accounts --user <用户名> [--new-token]` | `--user` 为自己的账号；`--new-token` 再生成一个导入用的令牌 | 建两个账号并授权，见 §9 |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`import-orders` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 不需要）：
+`setup`、`accounts`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
-- `INVENTREE_API_TOKEN`：API 令牌，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
+- `INVENTREE_API_TOKEN`：API 令牌。`setup` 与 `accounts` 用超级管理员的，导入用 `bom-ledger` 的，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
 
 ## 3. 出错时
 
@@ -25,6 +29,7 @@
   - 连接或请求失败时，官方库自己的诊断日志会先写到 stderr。
   - 导入中途断网或超时，检查网络后重新执行同一命令；已写入的不会重复。
   - 重新执行时若提示采购单停在待下单状态，按提示在 InvenTree 删除该采购单后再导入。
+- 报 403 时是令牌所属的账号没有权限，按提示换令牌。
 - 命令或参数用错（如没有给文件、传了目录）时提示用法，退出码为 2。
 - 全部文件解析完才连接 InvenTree，任何一份文件有错都不会写入。
 
@@ -33,7 +38,7 @@
 `setup` 输出两行：
 
 - `待分拣区=<pk> 元件柜=<pk> 项目袋=<pk> 立创商城=<pk>`：三个库位与立创商城供应商在 InvenTree 中的主键。
-- `抽屉 45（新建 N，移回 K），条码插件已启用，归零不删 改动库存项 M`：抽屉 `A-L01`…`B-R09` 建在 `元件柜/A`、`元件柜/B` 下；InvenTree 默认在库存数量减到 0 时删掉库存项，`setup` 关掉这个默认值并逐条改掉已有的库存项，用光的料仍能查到。再执行时 N、K、M 都是 0。
+- `抽屉 45（新建 N，移回 K），条码插件已启用，归零不删 改动库存项 M，默认货币 CNY`：抽屉 `A-L01`…`B-R09` 建在 `元件柜/A`、`元件柜/B` 下；InvenTree 默认在库存数量减到 0 时删掉库存项，`setup` 关掉这个默认值并逐条改掉已有的库存项，用光的料仍能查到。再执行时 N、K、M 都是 0。
 - 移回：抽屉被挪到别的库位下时（如在 App 的「扫描库存项」中扫了另一个抽屉的标签），`setup` 按名称找到它并移回原来的柜下，不会再建一个同名的抽屉。
 - 实例中没有条码插件时报错，先按 `docs/deploy.md` §2 装插件。
 
@@ -66,3 +71,20 @@
 - 每张 48×25 mm（384×200 点），左边是 InvenTree 的库位二维码，右边是库位名与描述最后一段的高度（如 `4cm`）；只印英文与数字，不需要中文字体。张与张之间有虚线。
 - `--small`：每张 48×14 mm（384×112 点），贴在抽屉把手上（展开约 15 mm 高）；二维码约 12.5 mm 见方，只印库位名，在二维码右侧居中、尽量大，只沿横虚线剪开。
 - 打印与张贴见 `docs/stocktake.md` §1。
+
+## 8. 淘宝订单的命令
+
+- 对应表是 UTF-8 编码的 CSV。商品 ID 与 skuId 两列只供查看，以商品链接中的为准：表格软件会把 12 位以上的数字改成科学计数法。另存成 GBK 编码的也能读。
+- `match-taobao` 输出 `商品 N 种，新增 N，还没核对完 N`。每个新型号查询一次嘉立创EDA 的接口，每秒最多一次，第一次运行可能要几十分钟；再运行时用缓存。查询失败的行「匹配」为「查询失败」，再运行一次即可。
+- `import-taobao` 输出的计数与 `import-orders` 相同（§5），「订单行」只算入账的商品。有订单没导入时另起一行说明还有几种商品没核对完；改过在途采购单的商品行时也另起一行，写改了几张（规则见 `docs/orders.md` §3）。
+- `archive-taobao` 输出 `已归档订单 N，新写入 N，已存在且相同 N`。
+- 对应表的库位不存在或有重名、出现不认识的订单状态时，在写入订单之前报错。
+
+## 9. `accounts`
+
+`accounts` 建 `--user` 给出的账号（超级管理员）、组「导入」与 `bom-ledger` 账号，输出 `账号 …（超级管理员）与 bom-ledger 已就绪，改动 N`，再执行时 N 为 0。
+
+- 新建 `bom-ledger` 或带 `--new-token` 时另输出一行令牌，只显示这一次；旧令牌仍有效，在 InvenTree 网页中撤销。
+- `--user` 不能填 `bom-ledger`：导入用的账号不能是超级管理员。
+- 新建的 `--user` 账号没有密码，由 `admin` 登录网页设置。
+- 各账号的用途与权限见 `docs/deploy.md` §3。

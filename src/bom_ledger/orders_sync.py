@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Protocol
 
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, SHIPPED, OrderLine
@@ -25,6 +26,22 @@ ORDER_PARAMETERS = {
     "bom标识": "bom_tag",
 }
 FREIGHT_REFERENCE = "运费"
+
+
+class Freight(Protocol):
+    freight: Decimal
+    tracking_no: str
+
+
+class PartInfo(Protocol):
+    """新建零件要用的字段；立创的 OrderLine 与淘宝对应表的 Product 都有。"""
+
+    c_code: str
+    model: str
+    name: str
+    brand: str
+    package: str
+    category: str
 
 
 @dataclass
@@ -55,23 +72,8 @@ def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], re
     for line in new:
         created = line.c_code not in parts
         if created:
-            category = line.category[:100].strip() or "未分类"
-            if category not in categories:
-                categories[category] = ensure_category(client, category, basics.component_root)
-            part = client.post("part/", {
-                "name": (line.model or line.c_code)[:100],
-                "IPN": line.c_code,
-                "description": line.name[:250],
-                "keywords": f"{line.brand} {line.package}"[:250],
-                "category": categories[category],
-                "component": True,
-                "purchaseable": True,
-            })
-            parts[line.c_code] = part["pk"]
+            parts[line.c_code] = create_part(client, basics, categories, package_template, line)
             result.parts_created += 1
-            if line.package:
-                client.post("parameter/", {"template": package_template, "model_type": PART_MODEL,
-                                           "model_id": part["pk"], "data": line.package[:500]})
         supplier_parts[line.c_code] = client.post("company/part/", {
             "part": parts[line.c_code],
             "supplier": basics.lcsc,
@@ -83,7 +85,26 @@ def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], re
     return supplier_parts
 
 
-def ensure_manufacturer_part(client: Client, manufacturers: dict[str, int], part: int, line: OrderLine, created: bool) -> int | None:
+def create_part(client: Client, basics: Basics, categories: dict[str, int], package_template: int, line: PartInfo) -> int:
+    """按编号、型号、名称、品牌、封装与分类新建零件，返回 pk；categories 是分类名到 pk 的缓存。"""
+    category = line.category[:100].strip() or "未分类"
+    if category not in categories:
+        categories[category] = ensure_category(client, category, basics.component_root)
+    part = client.post("part/", {
+        "name": (line.model or line.c_code)[:100],
+        "IPN": line.c_code,
+        "description": line.name[:250],
+        "keywords": f"{line.brand} {line.package}"[:250],
+        "category": categories[category],
+        "component": True,
+        "purchaseable": True,
+    })["pk"]
+    if line.package:
+        client.post("parameter/", {"template": package_template, "model_type": PART_MODEL, "model_id": part, "data": line.package[:500]})
+    return part
+
+
+def ensure_manufacturer_part(client: Client, manufacturers: dict[str, int], part: int, line: PartInfo, created: bool) -> int | None:
     """品牌为制造商、商品型号为 MPN 的制造商零件（spec 2026-12-21 Q2）；品牌或型号为空时不建。
 
     制造商按名称照导出原文查找，同一品牌的不同写法不归一。新建的零件不必查找已有的制造商零件。
@@ -114,12 +135,12 @@ def order_date(text: str) -> str | None:
     return f"{match[1]}-{int(match[2]):02d}-{int(match[3]):02d}" if match else None
 
 
-def freight_description(line: OrderLine) -> str:
+def freight_description(line: Freight) -> str:
     """运费附加行的描述只写快递单号，同一包裹的订单单号相同；发货前还没有单号，为空（spec 2026-12-21 Q4、§3.2.2）。"""
     return f"快递单号 {line.tracking_no}" if line.tracking_no else ""
 
 
-def sync_freight(client: Client, po_pk: int, line: OrderLine, new: bool = False) -> bool:
+def sync_freight(client: Client, po_pk: int, line: Freight, new: bool = False) -> bool:
     """让采购单的「运费」附加行与导出一致：有运费时一行，没有时删去（合并发货后运费会被退回，spec 2026-12-21 §2.6）。
 
     只对待下单与已下单的采购单调用；收货后采购单被锁定，不能再改（spec 2026-12-21 §2.8.1）。返回是否写入。
@@ -142,10 +163,10 @@ def sync_freight(client: Client, po_pk: int, line: OrderLine, new: bool = False)
 
 
 def sync_order_parameters(client: Client, templates: dict[str, int], existing: dict[tuple[int, int], dict],
-                          po_pk: int, line: OrderLine, update: bool) -> int:
-    """写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
+                          po_pk: int, line, update: bool, fields: dict[str, str] = ORDER_PARAMETERS) -> int:
+    """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
     written = 0
-    for name, field in ORDER_PARAMETERS.items():
+    for name, field in fields.items():
         value = (getattr(line, field) or "")[:500]
         if not value:
             continue
@@ -188,13 +209,17 @@ def ensure_states(client: Client, labels: set[str]) -> dict[str, int]:
     return states
 
 
-def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = "") -> bool:
-    """收齐采购单的未收数量；batch 为库存项的批号，立创订单用订单编号（spec 2026-12-21 Q3）。"""
+def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = "", locations: dict[int, int] | None = None) -> bool:
+    """收齐采购单的未收数量；batch 为库存项的批号，立创订单用订单编号（spec 2026-12-21 Q3）。
+
+    locations 按供应商零件指定收货的库位，没有列出的收到 location。
+    """
     items = []
     for li in client.list("order/po-line/", order=po_pk):
         outstanding = Decimal(str(li["quantity"])) - Decimal(str(li["received"]))
         if outstanding > 0:
-            items.append({"line_item": li["pk"], "quantity": str(outstanding), "location": location, "batch_code": batch})
+            items.append({"line_item": li["pk"], "quantity": str(outstanding),
+                          "location": (locations or {}).get(li.get("part"), location), "batch_code": batch})
     if items:
         client.post(f"order/po/{po_pk}/receive/", {"location": location, "items": items})
     return bool(items)

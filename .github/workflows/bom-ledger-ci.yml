@@ -145,7 +145,7 @@ jobs:
           echo "setup：${out}"
           first=${out%%$'\n'*} second=${out#*$'\n'}
           [[ "${first}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的第一行输出不对"; exit 1; }
-          [[ "${second}" =~ ^抽屉\ 45（新建\ [0-9]+，移回\ [0-9]+），条码插件已启用，归零不删\ 改动库存项\ [0-9]+$ ]] || { echo "::error::setup 的第二行输出不对"; exit 1; }
+          [[ "${second}" =~ ^抽屉\ 45（新建\ [0-9]+，移回\ [0-9]+），条码插件已启用，归零不删\ 改动库存项\ [0-9]+，默认货币\ CNY$ ]] || { echo "::error::setup 的第二行输出不对"; exit 1; }
           # labels 用 Pillow 画图：slim 镜像缺系统库时只有在镜像中运行才会发现；输出写到容器内的 /tmp
           out=$("${run[@]}" "${IMAGE}" labels A-L01 --small --out /tmp/labels)
           echo "labels：${out}"

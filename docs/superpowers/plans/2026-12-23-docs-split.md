@@ -10,7 +10,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-23-docs-split-design.md`](../specs/2026-12-23-docs-split-design.md)（下称 spec）
 
-**状态：** 已实施，PR 已改为 ready、未合并；Task 1–8 已完成，验证与合并前审查见 §5。本 plan 已按 `docs/superpowers/AGENTS.md`「合并前精简」精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准。
+**状态：** 已合并（PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6)，合并提交 `fde9571`）；Task 1–8 已完成，验证与合并前审查见 §5。本 plan 已按 `docs/superpowers/AGENTS.md`「合并前精简」精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准。
 
 ---
 

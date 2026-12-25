@@ -3,6 +3,8 @@
 ## 交互约定
 
 - 与本仓库交互时，请始终使用中文回复（代码、路径、命令除外）。
+- 进入开发、开发完成后的审查、调用子代理，都先征求作者同意；调用子代理前说明用途、模型与思考等级。
+- 待办清单在 `/cursor/stores/self/docs/roadmap.md`，不进仓库；做完或发现新待办时更新。
 
 ## 优先级
 
@@ -11,9 +13,9 @@
 
 ## 项目
 
-- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城订单导入 InvenTree；用法见 [`README.md`](README.md)，其「文档」一节是 `docs/` 下各文档的索引。
+- `bom-ledger` 是 OSHWHub 复刻项目的物料台账命令行工具，把立创商城与淘宝的订单导入 InvenTree；用法见 [`README.md`](README.md)，其「文档」一节是 `docs/` 下各文档的索引。
 - InvenTree 是库存账的唯一来源，本工具不保存库存数量，也没有本地状态。
-- 真实订单导出与 BOM 不进仓库（导出含收货人），测试只用合成数据；只有 `archive-orders` 生成的 `lcsc/` 归档进仓库，它不含收货人、快递单号与发票号。令牌只经环境变量传入。
+- 真实订单导出与 BOM 不进仓库（导出含收货人），测试只用合成数据；只有归档 `lcsc/`、`taobao/` 进仓库，它们不含收货人、快递单号、发票号、淘宝昵称与私人商品。令牌只经环境变量传入。
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
 
 ## 开发与测试
@@ -36,8 +38,8 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 ## 提交约定
 
 - 标题按 [cz-conventional-emoji v1.1.8](https://github.com/gaoac/cz-conventional-emoji/blob/v1.1.8/engine.js#L21) 的格式 `<type>(<scope>): <emoji> <描述>`：先选与改动相符的 gitmoji，type 由 emoji 决定（取该文件的 `GITMOJI_TYPE_MAP`，未列出的取 gitmoji 名称），如 ✨ `feat`、🐛 `fix`、📝 `docs`、✅ `test`、👷 `ci`、🔧 `chore`、🔨 `hammer`、💡 `comments`；scope 必填，取改动所在的模块，常用的见 `git log`；描述用一句动宾短语，不加句号。例外：`.cursor/Dockerfile` 的提交沿用各仓惯用的 `chore(cloud-env): 🐳`，根目录 `Dockerfile` 用 `chore(docker): 🐳`。
-- 一个提交只做一件事，一句话说不清就拆开。
-- 正文写 diff 看不出的内容：要解决的问题与根因、为什么选这个做法（必要时写被否决的替代）、副作用与合并后须知；不复述改了哪些文件，不写过程；简单改动可以不写正文。
+- 一个提交只做一件事，一句话说不清就拆开；功能的测试与说明文档放进该功能的提交，不属于任何功能的文档才单独提交。
+- 正文写 diff 看不出的内容：要解决的问题与根因、为什么选这个做法（必要时写被否决的替代）、副作用与合并后须知；不复述改了哪些文件，不写过程；每个提交都写正文，简单改动写一条原因即可。
 - 正文写成「- 」开头的要点，每条只讲一件事。
 - 关联的 spec 写成文末脚注 `Refs: docs/superpowers/specs/<文件>.md §X`，它不能代替正文中的原因。
 - spec 与 plan 放在 PR 的最后一个提交。
@@ -48,7 +50,7 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 |---|---|
 | 改 Cloud Agent 环境：`.cursor/` 下的文件 | [`.cursor/AGENTS.md`](.cursor/AGENTS.md) |
 | 改 workflow、排查 CI 失败 | [`.github/AGENTS.md`](.github/AGENTS.md) |
-| 写或改 `docs/superpowers/` 下的 spec、plan | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) |
+| 推进 PR，写或改 `docs/superpowers/` 下的 spec、plan | [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) |
 | 写或改测试 | [`tests/README.md`](tests/README.md) |
 | 了解设计决策与 InvenTree 的实测行为 | `docs/superpowers/specs/` 中对应主题的 spec |
 | 改命令的参数、输出或报错，或导入、盘点、部署的做法 | 同步 `docs/` 下对应的文档，索引在 README「文档」 |

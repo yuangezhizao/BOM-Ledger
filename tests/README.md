@@ -1,6 +1,6 @@
 # 测试
 
-`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/` 下的归档不作夹具。
+`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/`、`taobao/` 下的归档不作夹具。
 
 ## 1. 运行
 
@@ -28,6 +28,12 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_lcsc_orders.py` | `lcsc_orders.py` |
 | `unit/test_archive.py` | `archive.py` |
 | `unit/test_sheets.py` | `sheets.py` |
+| `unit/test_taobao_orders.py` | `taobao_orders.py` |
+| `unit/test_taobao_map.py` | `taobao_map.py` |
+| `unit/test_taobao_sync.py` | `taobao_sync.py` |
+| `unit/test_taobao_archive.py` | `taobao_archive.py` |
+| `unit/test_eda_search.py` | `eda_search.py` |
+| `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
 | `unit/test_config.py` | `config.py` |
@@ -39,6 +45,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
 | `integration/test_orders.py` | `orders_sync.py` |
+| `integration/test_taobao.py` | `taobao_sync.py`、`accounts.py` |
 
 本表即登记处，新增测试文件时同步更新。`tools/docs/` 下是文档检查脚本（`docs/superpowers/AGENTS.md`「检查」），文件名不以 `test_` 开头，pytest 不收集。
 
@@ -47,8 +54,9 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上；`fee_row()` 生成一行运费。
   - 夹具 `order_file`：完整的导出，含合计行、SO-T1 之后 3 元的运费行与一张已取消的订单。
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
+- `taobao.py`：`item()`、`order()` 与 `write_har()` 生成合成的淘宝订单 HAR，字段的位置与实际返回相同。
 - `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据，实例中有真实订单时 `client` 报错（§5）。
-- `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现 `sync_orders` 用到的接口，状态流转与实测一致（spec §2.3）。
+- `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现两种订单导入用到的接口，状态流转与实测一致（spec §2.3）。
 
 ### 2.1 单元测试覆盖的内容
 
@@ -84,18 +92,25 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 官方库返回 None 时报错；DELETE 不是 204 时报错。
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）。
+  - 403 时提示该用哪个账号的令牌。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品。
+- `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
   - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
   - 恰好一条记录时返回对象，没有时返回 None，多于一条时返回 error；不认识的码不查询。
 - `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量。
 - `test_labels.py`：标签码与 InvenTree 自带的库位码写法相同；只印描述中 ASCII 的最后一段；图片宽 384、每张高 200，逐个模块核对每张的二维码；小标签每张高 112、每个模块 4 点，只印库位名。
-- `test_archive.py`：只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
+- `test_archive.py`：索引按下单时间升序；只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
+- `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；多份 HAR 取进度更高的一份；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
+- `test_eda_search.py`：结果写进本机缓存；请求失败时不缓存，连续失败 3 次后不再请求。
+- `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
+- `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货时报错；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错。
+- `test_taobao_archive.py`：只归档交易成功且核对完的订单，每个账号一个文件，按时间升序，列以淘宝导出的列开头、顺序不变；整单的金额只写在第一行，金额都是两位小数；`parts.csv` 每个编号一行，各账号合并统计，列出买过的店铺，型号等空列取其他行的值；不出现跳过的商品、快递单号与 `mi_id`；重复运行不改文件；内容不同，或已归档的订单不再有入账的商品时报错，较旧的导出不影响。
 
 ### 2.2 集成测试覆盖的内容
 
-- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；全局设置与已有库存项都改为归零不删，再执行不改动。
+- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；全局设置与已有库存项都改为归零不删，默认货币改为人民币，再执行不改动。
 - `test_barcodes.py`：导入一张合成的已签收订单后，合成的立创袋码打开该库存项，`<订单编号>-ZH` 打开该采购单，InvenTree 自带的库位码照旧可用；计数为 0 后库存项仍在、写了 `stocktake_date`，不在「在库」列表中；标签的二维码打开对应库位；`labels` 写出单个库位与全部抽屉的文件，库位不存在时报错。
 - `test_orders.py`：
   - 导入可重复执行，已取消的订单不建采购单。
@@ -104,6 +119,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 遗留的待下单采购单使导入报错。
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
   - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
+- `test_taobao.py`：用 `bom-ledger` 账号的令牌导入淘宝与立创的订单，采购单的创建者是它；在途时退款的商品不收货，全部退款的采购单取消；两个账号可重复创建；`bom-ledger` 不能管理账号，也不能删库位。
 
 ## 3. 命名
 

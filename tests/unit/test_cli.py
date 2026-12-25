@@ -94,3 +94,40 @@ def test_drawer_labels_refuse_a_missing_cabinet():
             loc["parent"] = None
     with pytest.raises(ValueError, match="元件柜/A 下没有抽屉 A-L01"):
         _drawer_labels(FakeLocations(locations))
+
+
+def test_taobao_commands_read_files_without_inventree(tmp_path, monkeypatch):
+    """match 与 archive 不连接 InvenTree；对应表核对后再归档。"""
+    from bom_ledger import cli
+    from bom_ledger.taobao_map import read_map, write_map
+    from tests.taobao import item, order, write_har
+
+    monkeypatch.delenv("INVENTREE_API_HOST", raising=False)
+    monkeypatch.delenv("INVENTREE_API_TOKEN", raising=False)
+    monkeypatch.setattr(cli, "EdaSearch", lambda cache: lambda word: [])
+    export = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("灯珠（100只）")], "1.00"))
+    table = tmp_path / "map.csv"
+    result = CliRunner().invoke(main, ["match-taobao", str(export), "--map", str(table)])
+    assert (result.exit_code, result.output) == (0, "商品 1 种，新增 1，还没核对完 1\n")
+    write_map(table, [row | {"处理": "入账", "编号": "C81"} for row in read_map(table)])
+    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "1", "--out", str(tmp_path / "taobao")])
+    assert (result.exit_code, result.output) == (0, "已归档订单 1，新写入 1，已存在且相同 0\n")
+    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "昵称", "--out", str(tmp_path / "taobao")])
+    assert result.exit_code == 2
+
+
+def test_import_taobao_reports_unchecked_products(tmp_path, monkeypatch):
+    from bom_ledger import cli
+    from bom_ledger.taobao_map import update_map
+    from bom_ledger.taobao_orders import read_hars
+    from tests.taobao import item, order, write_har
+    from tests.unit.test_orders_sync import BASICS, FakeInvenTree
+
+    export = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲"), item("乙", item_id="2")], "2.00"))
+    update_map(tmp_path / "map.csv", read_hars([export]), lambda word: [])
+    monkeypatch.setattr(cli, "_client", FakeInvenTree)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: BASICS)
+    result = CliRunner().invoke(main, ["import-taobao", str(export), "--map", str(tmp_path / "map.csv"), "--account", "账号甲"])
+    assert result.exit_code == 0
+    assert "没有导入 1 单：其中 2 种商品在对应表中还没核对完" in result.output
+    assert "在途采购单" not in result.output
