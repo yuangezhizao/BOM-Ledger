@@ -96,6 +96,26 @@ def test_drawer_labels_refuse_a_missing_cabinet():
         _drawer_labels(FakeLocations(locations))
 
 
+def test_taobao_commands_read_files_without_inventree(tmp_path, monkeypatch):
+    """match 与 archive 不连接 InvenTree；对应表核对后再归档。"""
+    from bom_ledger import cli
+    from bom_ledger.taobao_map import read_map, write_map
+    from tests.taobao import item, order, write_har
+
+    monkeypatch.delenv("INVENTREE_API_HOST", raising=False)
+    monkeypatch.delenv("INVENTREE_API_TOKEN", raising=False)
+    monkeypatch.setattr(cli, "EdaSearch", lambda cache: lambda word: [])
+    export = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("灯珠（100只）")], "1.00"))
+    table = tmp_path / "map.csv"
+    result = CliRunner().invoke(main, ["match-taobao", str(export), "--map", str(table)])
+    assert (result.exit_code, result.output) == (0, "商品 1 种，新增 1，还没核对完 1\n")
+    write_map(table, [row | {"处理": "入账", "编号": "C81"} for row in read_map(table)])
+    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "1", "--out", str(tmp_path / "taobao")])
+    assert (result.exit_code, result.output) == (0, "已归档订单 1，新写入 1，已存在且相同 0\n")
+    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "昵称", "--out", str(tmp_path / "taobao")])
+    assert result.exit_code == 2
+
+
 def test_import_taobao_reports_unchecked_products(tmp_path, monkeypatch):
     from bom_ledger import cli
     from bom_ledger.taobao_map import update_map

@@ -36,7 +36,7 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 | [采购订单](docs/orders.md) |
 | 打印抽屉标签 | `bom-ledger labels --small --out labels/`，在咕咕机 App 中打印 PNG，剪开贴到抽屉把手上 | [期初盘点](docs/stocktake.md) |
 | 期初盘点 | 用 App 扫抽屉标签、再连续扫袋子 | [期初盘点](docs/stocktake.md) |
-| 淘宝采购 | 导出订单，`bom-ledger match-taobao` 生成对应表，核对后 `import-taobao` | [采购订单](docs/orders.md) |
+| 淘宝采购 | 导出订单，`bom-ledger match-taobao` 生成对应表，核对后 `import-taobao`、`archive-taobao` | [采购订单](docs/orders.md) |
 
 ## 文档
 

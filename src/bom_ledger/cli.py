@@ -11,6 +11,7 @@ from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
 from bom_ledger.setup_data import CABINET, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.taobao_archive import archive_taobao
 from bom_ledger.taobao_map import read_map, update_map
 from bom_ledger.taobao_orders import read_hars
 from bom_ledger.taobao_sync import sync_taobao
@@ -104,6 +105,17 @@ def import_taobao(files, map_path, account):
         click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行：有商品退款，或对应表有改动")
     if r.pending_orders:
         click.echo(f"没有导入 {r.pending_orders} 单：其中 {len(r.pending_products)} 种商品在对应表中还没核对完")
+
+
+@main.command("archive-taobao")
+@_HARS
+@_MAP
+@click.option("--account", required=True, type=click.IntRange(min=1), help="账号的编号，归档写进 account-<编号>.csv；归档是公开的，不用昵称。")
+@click.option("--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 taobao/。")
+def archive_taobao_command(files, map_path, account, out):
+    """把一个账号交易成功且核对完的淘宝订单写进 CSV，只含入账的商品（不连接 InvenTree）。"""
+    r = archive_taobao(read_hars(list(files)), read_map(map_path), str(account), out)
+    click.echo(f"已归档订单 {r.written + r.unchanged}，新写入 {r.written}，已存在且相同 {r.unchanged}")
 
 
 def _label(loc: dict) -> Label:

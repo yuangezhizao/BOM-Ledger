@@ -1,6 +1,6 @@
 # 测试
 
-`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/` 下的归档不作夹具。
+`tests/` 是 pytest 测试：单元测试不连 InvenTree，默认运行；集成测试连一次性 InvenTree 实例，设置环境变量后才运行。夹具只用合成数据，真实订单导出含收货人等个人信息，不进仓库；`lcsc/`、`taobao/` 下的归档不作夹具。
 
 ## 1. 运行
 
@@ -31,6 +31,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_taobao_orders.py` | `taobao_orders.py` |
 | `unit/test_taobao_map.py` | `taobao_map.py` |
 | `unit/test_taobao_sync.py` | `taobao_sync.py` |
+| `unit/test_taobao_archive.py` | `taobao_archive.py` |
 | `unit/test_eda_search.py` | `eda_search.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -101,6 +102,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_eda_search.py`：结果写进本机缓存；请求失败时不缓存，连续失败 3 次后不再请求。
 - `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
 - `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货时报错；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错。
+- `test_taobao_archive.py`：只归档交易成功且核对完的订单，每个账号一个文件，按时间升序，列以淘宝导出的列开头、顺序不变；整单的金额只写在第一行，金额都是两位小数；`parts.csv` 每个编号一行，各账号合并统计，列出买过的店铺，型号等空列取其他行的值；不出现跳过的商品、快递单号与 `mi_id`；重复运行不改文件；内容不同，或已归档的订单不再有入账的商品时报错，较旧的导出不影响。
 
 ### 2.2 集成测试覆盖的内容
 

@@ -12,11 +12,12 @@
 | `bom-ledger labels [库位名…] --out <目录> [--small]` | 库位名可省；`--out` 为输出目录；`--small` 为把手用的小标签 | 生成咕咕机 GT1 打印的库位标签 PNG |
 | `bom-ledger match-taobao <文件…> --map <对应表>` | 一个或多个淘宝订单的 `.har`；`--map` 不存在时新建；`--cache` 为查询缓存，默认 `~/.cache/bom-ledger/eda.json` | 更新「淘宝商品 → 编号」的对应表，不连接 InvenTree |
 | `bom-ledger import-taobao <文件…> --map <对应表> --account <账号>` | `--account` 写进采购单参数「淘宝账号」 | 按对应表导入一个淘宝账号的订单 |
+| `bom-ledger archive-taobao <文件…> --map <对应表> --account <编号> --out <目录>` | `--account` 只接受数字，归档是公开的，不写昵称 | 把核对完的淘宝订单写成 CSV，不连接 InvenTree |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 与 `match-taobao` 不需要）：
+`setup`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -74,4 +75,5 @@
 - 对应表是 UTF-8 编码的 CSV。商品 ID 与 skuId 两列只供查看，以商品链接中的为准：表格软件会把 12 位以上的数字改成科学计数法。另存成 GBK 编码的也能读。
 - `match-taobao` 输出 `商品 N 种，新增 N，还没核对完 N`。每个新型号查询一次嘉立创EDA 的接口，每秒最多一次，第一次运行可能要几十分钟；再运行时用缓存。查询失败的行「匹配」为「查询失败」，再运行一次即可。
 - `import-taobao` 输出的计数与 `import-orders` 相同（§5），「订单行」只算入账的商品。有订单没导入时另起一行说明还有几种商品没核对完；改过在途采购单的商品行时也另起一行，写改了几张（规则见 `docs/orders.md` §3）。
+- `archive-taobao` 输出 `已归档订单 N，新写入 N，已存在且相同 N`。
 - 对应表的库位不存在或有重名、出现不认识的订单状态时，在写入订单之前报错。
