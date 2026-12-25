@@ -33,6 +33,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_taobao_sync.py` | `taobao_sync.py` |
 | `unit/test_taobao_archive.py` | `taobao_archive.py` |
 | `unit/test_eda_search.py` | `eda_search.py` |
+| `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
 | `unit/test_config.py` | `config.py` |
@@ -44,6 +45,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
 | `integration/test_orders.py` | `orders_sync.py` |
+| `integration/test_taobao.py` | `taobao_sync.py`、`accounts.py` |
 
 本表即登记处，新增测试文件时同步更新。`tools/docs/` 下是文档检查脚本（`docs/superpowers/AGENTS.md`「检查」），文件名不以 `test_` 开头，pytest 不收集。
 
@@ -90,7 +92,9 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 官方库返回 None 时报错；DELETE 不是 204 时报错。
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）。
+  - 403 时提示该用哪个账号的令牌。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品。
+- `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
   - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
@@ -115,6 +119,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 遗留的待下单采购单使导入报错。
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
   - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
+- `test_taobao.py`：用 `bom-ledger` 账号的令牌导入淘宝与立创的订单，采购单的创建者是它；在途时退款的商品不收货，全部退款的采购单取消；两个账号可重复创建；`bom-ledger` 不能管理账号，也不能删库位。
 
 ## 3. 命名
 

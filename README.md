@@ -24,13 +24,13 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 
 - Ubuntu 24.04 默认没有 `python3-venv`，缺少时 `python3 -m venv` 报 ensurepip 不可用。
 - `bom-ledger` 的命令都在激活虚拟环境后的同一个终端里执行；新开终端要重新 `. .venv/bin/activate` 并设置两个环境变量。
-- InvenTree 的部署与 API 令牌的生成见 `docs/deploy.md`。
+- InvenTree 的部署、账号与 API 令牌见 `docs/deploy.md`。
 
 ## 日常流程
 
 | 场景 | 操作 | 详见 |
 | --- | --- | --- |
-| 首次使用 | `bom-ledger setup` | [命令参考](docs/cli.md) |
+| 首次使用 | `bom-ledger setup`，再 `bom-ledger accounts --user <用户名>` | [命令参考](docs/cli.md) |
 | 期初建账 | 按季度导出全部历史订单，`bom-ledger import-orders *.xls` | [采购订单](docs/orders.md) |
 | 新订单与状态更新 | 重新导出最近一季，`bom-ledger import-orders <文件>` | [采购订单](docs/orders.md) |
 | 归档已签收的订单 | 同一份导出，`bom-ledger archive-orders <文件> --out lcsc/`，提交 `lcsc/` 的改动 | [采购订单](docs/orders.md) |
@@ -42,7 +42,7 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 
 | 文档 | 什么时候看 |
 | --- | --- |
-| [`docs/deploy.md`](docs/deploy.md) | 在服务器上部署 InvenTree、装条码插件、生成 API 令牌、备份与恢复、用运行镜像运行 `bom-ledger` |
+| [`docs/deploy.md`](docs/deploy.md) | 在服务器上部署 InvenTree、装条码插件、建账号与 API 令牌、备份与恢复、用运行镜像运行 `bom-ledger` |
 | [`docs/orders.md`](docs/orders.md) | 导出与导入立创订单、归档、淘宝采购，以及导入后在 InvenTree 中怎么看 |
 | [`docs/stocktake.md`](docs/stocktake.md) | 打印抽屉标签、安装扫码用的 App、用 App 盘点 |
 | [`docs/cli.md`](docs/cli.md) | 查命令的参数、环境变量、输出与报错 |

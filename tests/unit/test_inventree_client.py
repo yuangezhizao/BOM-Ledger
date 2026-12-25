@@ -47,6 +47,17 @@ def test_http_error_does_not_leak_token(call):
     assert exc.__cause__ is None and exc.__suppress_context__
 
 
+@pytest.mark.parametrize(("status", "hinted"), [(403, True), (400, False)])
+def test_forbidden_tells_which_account_to_use(status, hinted):
+    class Api:
+        def patch(self, url, data, **kwargs):
+            raise requests.exceptions.HTTPError({"method": "PATCH", "url": url, "status_code": status, "body": "{}"})
+
+    with pytest.raises(InvenTreeError) as info:
+        Client(Api()).patch("part/1/", {})
+    assert ("导入用 bom-ledger 的令牌" in str(info.value)) is hinted
+
+
 def test_http_error_without_detail_dict_uses_generic_message():
     class Api:
         def get(self, url, **kwargs):

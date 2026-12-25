@@ -40,17 +40,27 @@ docker compose up -d
 
 在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
 
-## 3. 生成 API 令牌
+## 3. 账号与 API 令牌
 
-SSH 登录 cn-tx-bj3-c9，在服务器本机请求令牌，不要从外部经公网发送用户名与密码：
+自己与导入命令分开用账号，InvenTree 的操作记录中才分得清是谁做的；操作记录不能修改，所以在导入与盘点之前建好。
+
+| 账号 | 用途 | 权限 |
+| --- | --- | --- |
+| `admin`（`invoke superuser` 建的管理员） | 第一次运行 `setup` 与 `accounts` | 超级管理员 |
+| 自己的账号 | App 与网页中的全部操作，含运维 | 超级管理员 |
+| `bom-ledger` | `import-orders`、`import-taobao` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
+
+SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `admin` 的令牌，不要从外部经公网发送用户名与密码：
 
 ```bash
-curl -s -u <管理员用户名> "http://localhost:<端口>/api/user/token/?name=bom-ledger-$(date +%s)"
+curl -s -u <管理员用户名> "http://localhost:<端口>/api/user/token/?name=admin-$(date +%s)"
 ```
 
 - 只给用户名时 curl 提示输入密码，密码不留在 shell 的历史中；返回 JSON 中的 `token` 即是。
 - `name` 要唯一，原因见 `tests/README.md` §1。
 - 写法与一次性实例、CI 中取令牌的相同，尚未在正式实例上运行；部署时核对。
+
+用这个令牌运行 `bom-ledger setup` 与 `bom-ledger accounts --user <自己的用户名>`。后者输出 `bom-ledger` 的令牌，以后的导入都用它。自己的账号还没有密码，用 `admin` 登录网页，在管理中心的用户页设置。
 
 ## 4. 备份与恢复
 

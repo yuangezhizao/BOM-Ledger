@@ -2,6 +2,9 @@ import requests
 from inventree.api import InvenTreeAPI
 
 
+FORBIDDEN_HINT = "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
+
+
 class InvenTreeError(RuntimeError):
     pass
 
@@ -28,8 +31,9 @@ class Client:
             detail = exc.args[0] if exc.args else None
             if not isinstance(detail, dict):
                 raise InvenTreeError(f"InvenTree {method.upper()} 请求失败") from None
+            hint = f"；{FORBIDDEN_HINT}" if str(detail.get("status_code")) == "403" else ""
             raise InvenTreeError(
-                f"{detail.get('method')} {detail.get('url')} -> {detail.get('status_code')}: {detail.get('body')}"
+                f"{detail.get('method')} {detail.get('url')} -> {detail.get('status_code')}: {detail.get('body')}{hint}"
             ) from None
         except requests.exceptions.RequestException as exc:
             raise InvenTreeError(

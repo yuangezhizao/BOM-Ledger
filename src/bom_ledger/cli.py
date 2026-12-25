@@ -3,6 +3,7 @@ from pathlib import Path
 import click
 
 from bom_ledger import __version__
+from bom_ledger.accounts import IMPORTER, ensure_accounts
 from bom_ledger.archive import archive_orders
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.eda_search import EdaSearch
@@ -48,6 +49,17 @@ def setup():
     ensure_plugin(client)
     changed = keep_depleted_stock(client)
     click.echo(f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}")
+
+
+@main.command()
+@click.option("--user", required=True, help="自己在 App 与网页中用的账号，建为超级管理员；不存在时新建。")
+@click.option("--new-token", is_flag=True, help=f"为 {IMPORTER} 再生成一个令牌，旧令牌仍有效。")
+def accounts(user, new_token):
+    """建自己用的与导入用的两个账号并授权，生成导入用的令牌（可重复执行，用超级管理员的令牌运行）。"""
+    r = ensure_accounts(_client(), user, new_token)
+    click.echo(f"账号 {user}（超级管理员）与 {IMPORTER} 已就绪，改动 {r.changed}")
+    if r.token:
+        click.echo(f"{IMPORTER} 的令牌，只显示这一次：{r.token}")
 
 
 @main.command("import-orders")

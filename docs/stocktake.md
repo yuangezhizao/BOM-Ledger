@@ -16,7 +16,7 @@
 - 安卓：装 `inventree-app-<版本>-arm64-v8a.apk`。与商店版签名不同，两者不能同时装；升级时装新编的 APK 直接覆盖。只有在 `dev` 上手动运行才用正式密钥签名；PR 与其他分支编出的文件名带 `-testkey`，不能覆盖安装。
 - iPhone：IPA 未签名，用 AltStore Classic 侧载（AltServer 装在同一 Wi-Fi 下常开的 Mac 上）；免费 Apple ID 的 App 7 天过期，靠 AltServer 刷新，最多同时装 3 个侧载 App。系统要 iOS 15.6 以上。GitHub 的 arm64 macOS 机器排不到时，手动运行时把 iOS 的 runner 选为 `macos-26-intel`。
 - 本地编译：`scripts/build-inventree-app.sh`，用法见脚本开头。
-- 连接：服务器地址填 `http://<地址>`，用户名与密码同网页；App 自带网络库，不要求 HTTPS。
+- 连接：服务器地址填 `http://<地址>`，用自己的账号登录，不要用 `admin`，否则操作记录分不清是谁做的（`docs/deploy.md` §3）；App 自带网络库，不要求 HTTPS。
 
 ## 3. 盘点
 

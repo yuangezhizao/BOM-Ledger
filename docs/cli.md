@@ -13,14 +13,15 @@
 | `bom-ledger match-taobao <文件…> --map <对应表>` | 一个或多个淘宝订单的 `.har`；`--map` 不存在时新建；`--cache` 为查询缓存，默认 `~/.cache/bom-ledger/eda.json` | 更新「淘宝商品 → 编号」的对应表，不连接 InvenTree |
 | `bom-ledger import-taobao <文件…> --map <对应表> --account <账号>` | `--account` 写进采购单参数「淘宝账号」 | 按对应表导入一个淘宝账号的订单 |
 | `bom-ledger archive-taobao <文件…> --map <对应表> --account <编号> --out <目录>` | `--account` 只接受数字，归档是公开的，不写昵称 | 把核对完的淘宝订单写成 CSV，不连接 InvenTree |
+| `bom-ledger accounts --user <用户名> [--new-token]` | `--user` 为自己的账号；`--new-token` 再生成一个导入用的令牌 | 建两个账号并授权，见 §9 |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
+`setup`、`accounts`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
-- `INVENTREE_API_TOKEN`：API 令牌，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
+- `INVENTREE_API_TOKEN`：API 令牌。`setup` 与 `accounts` 用超级管理员的，导入用 `bom-ledger` 的，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
 
 ## 3. 出错时
 
@@ -28,6 +29,7 @@
   - 连接或请求失败时，官方库自己的诊断日志会先写到 stderr。
   - 导入中途断网或超时，检查网络后重新执行同一命令；已写入的不会重复。
   - 重新执行时若提示采购单停在待下单状态，按提示在 InvenTree 删除该采购单后再导入。
+- 报 403 时是令牌所属的账号没有权限，按提示换令牌。
 - 命令或参数用错（如没有给文件、传了目录）时提示用法，退出码为 2。
 - 全部文件解析完才连接 InvenTree，任何一份文件有错都不会写入。
 
@@ -77,3 +79,12 @@
 - `import-taobao` 输出的计数与 `import-orders` 相同（§5），「订单行」只算入账的商品。有订单没导入时另起一行说明还有几种商品没核对完；改过在途采购单的商品行时也另起一行，写改了几张（规则见 `docs/orders.md` §3）。
 - `archive-taobao` 输出 `已归档订单 N，新写入 N，已存在且相同 N`。
 - 对应表的库位不存在或有重名、出现不认识的订单状态时，在写入订单之前报错。
+
+## 9. `accounts`
+
+`accounts` 建 `--user` 给出的账号（超级管理员）、组「导入」与 `bom-ledger` 账号，输出 `账号 …（超级管理员）与 bom-ledger 已就绪，改动 N`，再执行时 N 为 0。
+
+- 新建 `bom-ledger` 或带 `--new-token` 时另输出一行令牌，只显示这一次；旧令牌仍有效，在 InvenTree 网页中撤销。
+- `--user` 不能填 `bom-ledger`：导入用的账号不能是超级管理员。
+- 新建的 `--user` 账号没有密码，由 `admin` 登录网页设置。
+- 各账号的用途与权限见 `docs/deploy.md` §3。
