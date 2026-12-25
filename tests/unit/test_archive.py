@@ -1,4 +1,5 @@
 import csv
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -96,3 +97,13 @@ def test_cli_archives_without_connecting(order_file, tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert result.output.strip() == "已签收订单 1，新写入 1，已存在且相同 0"
     assert read(tmp_path / "lcsc" / INDEX_NAME)[1][-1] == "3"
+
+
+def test_index_is_in_the_order_of_purchase(tmp_path):
+    """订单编号的字符串顺序与下单时间不完全一致。"""
+    def signed(order_no, ordered_at):
+        return replace(line(order_no, "C1"), ordered_at=ordered_at)
+
+    archive_orders([signed("SO-1", "2026/02/01 00:00"), signed("SO-2", "2026/01/01 00:00")], tmp_path / "lcsc")
+    index = (tmp_path / "lcsc/orders.csv").read_text(encoding="utf-8").splitlines()
+    assert [row.split(",")[0] for row in index[1:]] == ["SO-2", "SO-1"]

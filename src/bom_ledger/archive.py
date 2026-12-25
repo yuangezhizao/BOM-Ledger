@@ -65,7 +65,7 @@ def _index_rows(path: Path) -> dict[str, list[str]]:
 
 
 def archive_orders(lines: list[OrderLine], out: Path) -> ArchiveResult:
-    """把已签收的订单写成 <out>/orders/<订单编号>.csv，并在 <out>/orders.csv 中每张订单一行（spec 2026-12-21 §3.5、Q7、Q8）。
+    """把已签收的订单写成 <out>/orders/<订单编号>.csv，并在 <out>/orders.csv 中每张订单一行、按下单时间升序（spec 2026-12-21 §3.5、Q7、Q8）。
 
     已有文件的内容不同时报错，不覆盖；全部检查通过后才写入，报错时不留下写了一半的归档。
     """
@@ -98,7 +98,8 @@ def archive_orders(lines: list[OrderLine], out: Path) -> ArchiveResult:
             files[path] = content
             result.written += 1
         index[order_no] = summary
-    index_content = csv_text([ORDER_COLUMNS, *(index[order_no] for order_no in sorted(index))])
+    ordered_at = ORDER_COLUMNS.index("下单时间")
+    index_content = csv_text([ORDER_COLUMNS, *sorted(index.values(), key=lambda row: (row[ordered_at], row[0]))])
     if not index_path.exists() or index_path.read_text(encoding="utf-8") != index_content:
         files[index_path] = index_content
     for path, content in files.items():
