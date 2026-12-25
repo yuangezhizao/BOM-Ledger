@@ -9,6 +9,7 @@ COMPONENT_ROOT = "元件"
 CABINET_LAYOUT = (("A", (("L", 18, 4), ("R", 9, 8))), ("B", (("L", 9, 8), ("R", 9, 8))))
 SIDES = {"L": "左", "R": "右"}
 PLUGIN_SLUG = "bom-ledger-barcodes"
+CURRENCY = "CNY"
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,18 @@ def ensure_plugin(client: Client) -> bool:
     if plugin.get("active"):
         return False
     client.patch(f"plugins/{PLUGIN_SLUG}/activate/", {"active": True})
+    return True
+
+
+def ensure_currency(client: Client) -> bool:
+    """把默认货币设为人民币，返回本次是否改动。InvenTree 默认为美元，零件的价格会从人民币换算成美元显示。
+
+    改动后 InvenTree 立即更新汇率，已有零件的价格由后台分批重算，每次最多 250 种；空实例上先设好再导入就不必重算。
+    """
+    path = "settings/global/INVENTREE_DEFAULT_CURRENCY/"
+    if client.get(path)["value"] == CURRENCY:
+        return False
+    client.patch(path, {"value": CURRENCY})
     return True
 
 

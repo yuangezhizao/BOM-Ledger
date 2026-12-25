@@ -11,7 +11,7 @@ from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
-from bom_ledger.setup_data import CABINET, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import CABINET, CURRENCY, drawer_specs, ensure_basics, ensure_currency, ensure_drawers, ensure_plugin, keep_depleted_stock
 from bom_ledger.taobao_archive import archive_taobao
 from bom_ledger.taobao_map import read_map, update_map
 from bom_ledger.taobao_orders import read_hars
@@ -41,14 +41,15 @@ def main():
 
 @main.command()
 def setup():
-    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删（可重复执行）。"""
+    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币（可重复执行）。"""
     client = _client()
     b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
     drawers, created, moved = ensure_drawers(client, b.cabinet)
     ensure_plugin(client)
     changed = keep_depleted_stock(client)
-    click.echo(f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}")
+    ensure_currency(client)
+    click.echo(f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，默认货币 {CURRENCY}")
 
 
 @main.command()
