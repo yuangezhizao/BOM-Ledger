@@ -20,7 +20,7 @@ class ArchiveResult:
     unchanged: int = 0
 
 
-def _amount(value: Decimal) -> str:
+def amount_text(value: Decimal) -> str:
     """金额照导出的数值写，不用科学计数法，也不带浮点尾数。"""
     text = format(value, "f")
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -39,7 +39,7 @@ def _subtotal(line: OrderLine) -> Decimal:
     return value
 
 
-def _csv(rows: list[list[str]]) -> str:
+def csv_text(rows: list[list[str]]) -> str:
     buffer = io.StringIO()
     csv.writer(buffer, lineterminator="\n").writerows(rows)
     return buffer.getvalue()
@@ -79,13 +79,13 @@ def archive_orders(lines: list[OrderLine], out: Path) -> ArchiveResult:
             raise ValueError(f"订单编号 {order_no} 不能用作文件名")
         items = [[
             line.c_code, line.brand, line.category, line.name, line.model, line.package, str(line.quantity), line.unit,
-            _amount(line.unit_price), _amount(_subtotal(line)),
+            amount_text(line.unit_price), amount_text(_subtotal(line)),
         ] for line in order_lines]
         lead = order_lines[0]
         summary = [order_no, lead.status, lead.ordered_at, lead.shipped_at, lead.courier, lead.received_at or "", lead.bom_tag,
-                   _amount(sum((_subtotal(line) for line in order_lines), Decimal(0))), _amount(lead.freight)]
+                   amount_text(sum((_subtotal(line) for line in order_lines), Decimal(0))), amount_text(lead.freight)]
         path = out / ORDERS_DIR / f"{order_no}.csv"
-        content = _csv([ITEM_COLUMNS, *items])
+        content = csv_text([ITEM_COLUMNS, *items])
         if path.exists():
             if path.read_text(encoding="utf-8") != content:
                 raise ValueError(f"{path}：已归档的内容与本次导出不同，不覆盖；确认以哪份为准后手工处理")
@@ -98,7 +98,7 @@ def archive_orders(lines: list[OrderLine], out: Path) -> ArchiveResult:
             files[path] = content
             result.written += 1
         index[order_no] = summary
-    index_content = _csv([ORDER_COLUMNS, *(index[order_no] for order_no in sorted(index))])
+    index_content = csv_text([ORDER_COLUMNS, *(index[order_no] for order_no in sorted(index))])
     if not index_path.exists() or index_path.read_text(encoding="utf-8") != index_content:
         files[index_path] = index_content
     for path, content in files.items():
