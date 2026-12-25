@@ -1,7 +1,7 @@
 # BOM-Ledger — README 拆分与文档去重设计规格
 
 - **日期**：2026-12-23
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q5 均已定；验证与合并前审查见 plan §5；正式实例部署时核对 `docs/deploy.md` §3 生成令牌的命令
+- **状态**：已合并（PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6)，合并提交 `fde9571`）；Q1–Q5 均已定；验证与合并前审查见 plan §5；正式实例部署时核对 `docs/deploy.md` §3 生成令牌的命令
 - **分支**：`pi/docs-split`，起点 `origin/dev` `ea3c02a`（PR [#5](https://github.com/yuangezhizao/BOM-Ledger/pull/5) 合入），PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6)
 - **范围来源**：
   - PR1 spec [`2026-11-30-lcsc-order-import-design.md`](2026-11-30-lcsc-order-import-design.md) §3.5：「命令参考」超过一屏时拆出 `docs/cli.md`。
