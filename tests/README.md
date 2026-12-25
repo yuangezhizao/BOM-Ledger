@@ -28,6 +28,9 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_lcsc_orders.py` | `lcsc_orders.py` |
 | `unit/test_archive.py` | `archive.py` |
 | `unit/test_sheets.py` | `sheets.py` |
+| `unit/test_taobao_orders.py` | `taobao_orders.py` |
+| `unit/test_taobao_map.py` | `taobao_map.py` |
+| `unit/test_eda_search.py` | `eda_search.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
 | `unit/test_config.py` | `config.py` |
@@ -47,6 +50,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上；`fee_row()` 生成一行运费。
   - 夹具 `order_file`：完整的导出，含合计行、SO-T1 之后 3 元的运费行与一张已取消的订单。
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
+- `taobao.py`：`item()`、`order()` 与 `write_har()` 生成合成的淘宝订单 HAR，字段的位置与实际返回相同。
 - `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据，实例中有真实订单时 `client` 报错（§5）。
 - `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现 `sync_orders` 用到的接口，状态流转与实测一致（spec §2.3）。
 
@@ -92,6 +96,9 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量。
 - `test_labels.py`：标签码与 InvenTree 自带的库位码写法相同；只印描述中 ASCII 的最后一段；图片宽 384、每张高 200，逐个模块核对每张的二维码；小标签每张高 112、每个模块 4 点，只印库位名。
 - `test_archive.py`：索引按下单时间升序；只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
+- `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；多份 HAR 取进度更高的一份；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
+- `test_eda_search.py`：结果写进本机缓存；请求失败时不缓存，连续失败 3 次后不再请求。
+- `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
 
 ### 2.2 集成测试覆盖的内容
 

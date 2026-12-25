@@ -5,11 +5,14 @@ import click
 from bom_ledger import __version__
 from bom_ledger.archive import archive_orders
 from bom_ledger.config import ConfigError, load_settings
+from bom_ledger.eda_search import EdaSearch
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
 from bom_ledger.setup_data import CABINET, drawer_specs, ensure_basics, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.taobao_map import update_map
+from bom_ledger.taobao_orders import read_hars
 
 
 def _client() -> Client:
@@ -30,7 +33,7 @@ class _Group(click.Group):
 @click.group(cls=_Group)
 @click.version_option(__version__, prog_name="bom-ledger")
 def main():
-    """OSHWHub 复刻项目的物料台账：立创商城订单 → InvenTree。"""
+    """OSHWHub 复刻项目的物料台账：立创商城与淘宝订单 → InvenTree。"""
 
 
 @main.command()
@@ -65,6 +68,19 @@ def archive_orders_command(files, out):
     """把已签收的订单去掉个人信息后写成 CSV，每张订单一个文件（不连接 InvenTree）。"""
     r = archive_orders(read_order_files(list(files)), out)
     click.echo(f"已签收订单 {r.written + r.unchanged}，新写入 {r.written}，已存在且相同 {r.unchanged}")
+
+
+_HARS = click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+
+
+@main.command("match-taobao")
+@_HARS
+@click.option("--map", "map_path", required=True, type=click.Path(dir_okay=False, path_type=Path), help="对应表 CSV，不存在时新建；含私人商品，不要放进仓库。")
+@click.option("--cache", default=Path.home() / ".cache/bom-ledger/eda.json", type=click.Path(dir_okay=False, path_type=Path), help="查询结果的缓存。")
+def match_taobao(files, map_path, cache):
+    """读取淘宝订单的 HAR，更新「淘宝商品 → 编号」的对应表，查立创编号作候选（不连接 InvenTree）。"""
+    r = update_map(map_path, read_hars(list(files)), EdaSearch(cache))
+    click.echo(f"商品 {r.total} 种，新增 {r.added}，还没核对完 {r.pending}")
 
 
 def _label(loc: dict) -> Label:

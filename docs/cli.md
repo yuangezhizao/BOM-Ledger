@@ -10,11 +10,12 @@
 | `bom-ledger import-orders <文件…>` | 一个或多个 `.xls`、`.xlsx` 文件，不接受目录 | 导入立创商城的订单明细导出 |
 | `bom-ledger archive-orders <文件…> --out <目录>` | 同上；`--out` 为归档目录 | 把已签收的订单写成 CSV，不连接 InvenTree |
 | `bom-ledger labels [库位名…] --out <目录> [--small]` | 库位名可省；`--out` 为输出目录；`--small` 为把手用的小标签 | 生成咕咕机 GT1 打印的库位标签 PNG |
+| `bom-ledger match-taobao <文件…> --map <对应表>` | 一个或多个淘宝订单的 `.har`；`--map` 不存在时新建；`--cache` 为查询缓存，默认 `~/.cache/bom-ledger/eda.json` | 更新「淘宝商品 → 编号」的对应表，不连接 InvenTree |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`import-orders` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 不需要）：
+`setup`、`import-orders` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（`archive-orders` 与 `match-taobao` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -66,3 +67,8 @@
 - 每张 48×25 mm（384×200 点），左边是 InvenTree 的库位二维码，右边是库位名与描述最后一段的高度（如 `4cm`）；只印英文与数字，不需要中文字体。张与张之间有虚线。
 - `--small`：每张 48×14 mm（384×112 点），贴在抽屉把手上（展开约 15 mm 高）；二维码约 12.5 mm 见方，只印库位名，在二维码右侧居中、尽量大，只沿横虚线剪开。
 - 打印与张贴见 `docs/stocktake.md` §1。
+
+## 8. 淘宝订单的命令
+
+- 对应表是 UTF-8 编码的 CSV。商品 ID 与 skuId 两列只供查看，以商品链接中的为准：表格软件会把 12 位以上的数字改成科学计数法。另存成 GBK 编码的也能读。
+- `match-taobao` 输出 `商品 N 种，新增 N，还没核对完 N`。每个新型号查询一次嘉立创EDA 的接口，每秒最多一次，第一次运行可能要几十分钟；再运行时用缓存。查询失败的行「匹配」为「查询失败」，再运行一次即可。
