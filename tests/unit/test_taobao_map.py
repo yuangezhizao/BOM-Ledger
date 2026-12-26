@@ -1,7 +1,7 @@
 import pytest
 
 from bom_ledger.eda_search import Candidate
-from bom_ledger.taobao_map import COLUMNS, IPN, model_words, pack_size, read_map, update_map, write_map
+from bom_ledger.taobao_map import IPN, model_words, pack_size, read_map, update_map, write_map
 from bom_ledger.taobao_orders import read_hars
 from tests.taobao import item, order, write_har
 

@@ -114,7 +114,7 @@ def undecided(order: TaobaoOrder, products: dict[tuple[str, str], Product | None
 def book(order: TaobaoOrder, products: dict[tuple[str, str], Product | None], account: str = "") -> BookedOrder | None:
     """核对完的订单中要入账的行；一行都不入账时返回 None。跳过与退款的行也参与分摊，它们的金额不入账。"""
     freight, amounts = split_payment(order)
-    lines = tuple(BookedLine(line, product, amount) for line, amount in zip(order.lines, amounts)
+    lines = tuple(BookedLine(line, product, amount) for line, amount in zip(order.lines, amounts, strict=True)
                   if line.refund != REFUNDED and (product := products[line.key]) is not None)
     return BookedOrder(order, lines, freight, account) if lines else None
 

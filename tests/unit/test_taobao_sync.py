@@ -18,7 +18,10 @@ def line(item_id="1", quantity=1, price="1.00", style=""):
     return TaobaoLine(item_id, style, f"商品{item_id}", f"https://item.taobao.com/item.htm?id={item_id}&mi_id=M", quantity, D(price))
 
 
-def order(no="1001", status="交易成功", lines=(line(),), paid="1.00", freight="0", at="2026-04-07 12:00:00", platform=TAOBAO, **extra):
+ONE_LINE = (line(),)
+
+
+def order(no="1001", status="交易成功", lines=ONE_LINE, paid="1.00", freight="0", at="2026-04-07 12:00:00", platform=TAOBAO, **extra):
     return TaobaoOrder(no, at, status, "测试电子", D(paid), D(freight), tuple(lines), platform=platform, **extra)
 
 

@@ -20,7 +20,7 @@ class Client:
         # 官方库建连失败时抛出的异常类型各不相同（拒绝连接、认证失败、超时、地址格式），且端口不通也报认证失败。
         try:
             return cls(InvenTreeAPI(host, token=token, timeout=120))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             raise InvenTreeError(f"连接 InvenTree {host} 失败（{exc}）；检查地址、端口、防火墙与 API 令牌") from None
 
     def _call(self, method: str, *args, **kwargs):

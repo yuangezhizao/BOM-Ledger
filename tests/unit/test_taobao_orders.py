@@ -56,7 +56,7 @@ def test_a_finished_top_up_replaces_the_paid_one(tmp_path):
 
 
 @pytest.mark.parametrize(("bad", "message"), [
-    (dict(quantity=0), "订单 1001 .*商品数量"), (dict(price="面议"), "订单 1001 .*商品金额"), (dict(item_id=""), "订单 1001 .*商品 ID")])
+    ({"quantity": 0}, "订单 1001 .*商品数量"), ({"price": "面议"}, "订单 1001 .*商品金额"), ({"item_id": ""}, "订单 1001 .*商品 ID")])
 def test_bad_lines_name_the_order(tmp_path, bad, message):
     fields = {"item_id": "77", **bad}
     sub, component = item("甲", **{**fields, "item_id": "77"})

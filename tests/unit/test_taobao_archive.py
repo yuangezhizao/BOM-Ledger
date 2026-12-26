@@ -26,7 +26,7 @@ def test_one_file_per_account_in_the_order_of_purchase(tmp_path):
     assert (r.written, r.unchanged) == (2, 0)
     assert sorted(p.name for p in tmp_path.rglob("*.*")) == ["account-1.csv", "parts.csv"]
     header, first, second = read(tmp_path / "account-1.csv")
-    assert dict(zip(header, first)) == {
+    assert dict(zip(header, first, strict=True)) == {
         "订单号": "1001", "订单提交时间": "2026-04-07 12:00:00", "订单状态": "交易成功", "店铺名称": "测试电子", "商品名称": "商品1",
         "商品链接": "https://detail.tmall.com/item.htm?id=1", "型号款式": "", "商品数量": "2", "商品金额": "5.00", "实付金额": "43.00", "运费": "3.00",
         "物流公司": "", "平台": "天猫", "总价": "50.00", "优惠": "7.00", "优惠前单价": "", "商品 ID": "1", "skuId": "", "子订单号": "",
@@ -49,7 +49,7 @@ def test_parts_are_listed_once_over_all_accounts_by_first_purchase(tmp_path):
 
 
 @pytest.mark.parametrize(("changed", "first"), [
-    ({}, dict(lines=[replace(line("1"), refund="退款成功")])), ({}, dict(status="交易关闭")), (dict(处理="跳过", 编号=""), {}), (dict(处理=""), {})])
+    ({}, {"lines": [replace(line("1"), refund="退款成功")]}), ({}, {"status": "交易关闭"}), ({"处理": "跳过", "编号": ""}, {}), ({"处理": ""}, {})])
 def test_an_archived_order_that_is_no_longer_booked_is_reported(tmp_path, changed, first):
     """商品 1 与 3 用同一个编号，只看 parts.csv 发现不了。"""
     rows, other = [row("1"), row("3")], order("1002", lines=[line("3")])
@@ -84,7 +84,7 @@ def test_parts_tell_the_shops(tmp_path):
 def test_amounts_of_the_whole_order_are_written_once(tmp_path):
     archive_taobao([order(lines=[line("1"), line("3")], paid="5.00", freight="3.00", total="6.00", discount="1.00")], ROWS, "1", tmp_path)
     header, *lines = read(tmp_path / "account-1.csv")
-    assert [[dict(zip(header, r))[name] for name in ("订单号", "实付金额", "运费", "总价", "优惠", "入账金额")] for r in lines] == [
+    assert [[dict(zip(header, r, strict=True))[name] for name in ("订单号", "实付金额", "运费", "总价", "优惠", "入账金额")] for r in lines] == [
         ["1001", "5.00", "3.00", "6.00", "1.00", "1.00"], ["1001", "", "", "", "", "1.00"]]
 
 

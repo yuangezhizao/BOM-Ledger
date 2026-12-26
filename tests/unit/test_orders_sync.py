@@ -417,7 +417,8 @@ def test_category_name_is_truncated_then_stripped(inv):
 
 def test_receive_outstanding_uses_exact_decimal_quantities():
     class Lines:
-        posted = []
+        def __init__(self):
+            self.posted = []
 
         def list(self, path, **params):
             return [{"pk": 1, "quantity": 0.3, "received": 0.1}, {"pk": 2, "quantity": 5.0, "received": 5.0}]
@@ -458,7 +459,7 @@ def test_existing_part_without_a_supplier_part_reuses_its_manufacturer_part(inv)
 
 
 def test_order_details_become_parameters_and_a_start_date(inv):
-    details = dict(shipped_at="2026/11/28 15:00", courier="顺丰微小件", tracking_no="SF0001", invoice_no="", bom_tag="运费已退")
+    details = {"shipped_at": "2026/11/28 15:00", "courier": "顺丰微小件", "tracking_no": "SF0001", "invoice_no": "", "bom_tag": "运费已退"}
     sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, **details)])
     assert (inv.po("SO-A")["start_date"], inv.po("SO-A")["description"]) == ("2026-11-27", "2026/11/27 11:11")
     assert inv.params("SO-A") == {"下单时间": "2026/11/27 11:11", "发货日期": "2026/11/28 15:00", "快递公司": "顺丰微小件",
