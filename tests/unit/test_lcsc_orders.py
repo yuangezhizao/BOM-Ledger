@@ -129,6 +129,47 @@ def test_overlapping_exports_pair_rows_with_the_same_key_by_occurrence(make_orde
     assert [line.received_at for line in read_order_files([fresh, stale])] == [SIGNED_AT, SIGNED_AT]
 
 
+@pytest.mark.parametrize("fresh_last", [True, False], ids=["fresh-last", "fresh-first"])
+def test_overlapping_exports_take_the_whole_order_from_the_furthest_along_file(make_order_file, fresh_last):
+    """在途时部分退款或缺货：新导出的数量变小、少一行，旧导出的行都不留下。"""
+
+    def row(c_code, quantity, status, received=None):
+        return ("SO-T9", status, c_code, "B", "C", "N", "M", "0603", quantity, 0.1, received)
+
+    stale = make_order_file("stale.xlsx", row("C1", 100, "开始打包"), row("C2", 5, "开始打包"))
+    fresh = make_order_file("fresh.xlsx", row("C1", 17, "已发货", SIGNED_AT))
+    paths = [stale, fresh] if fresh_last else [fresh, stale]
+    assert [(line.c_code, line.quantity) for line in read_order_files(paths)] == [("C1", 17)]
+
+
+@pytest.mark.parametrize("fresh_last", [True, False], ids=["fresh-last", "fresh-first"])
+@pytest.mark.parametrize("fresh", [
+    pytest.param([("C1", 17, "已发货")], id="shipped"),
+    pytest.param([("C1", 17, "已发货"), ("C2", 5, CANCELLED)], id="shipped-with-the-cancelled-line"),
+    pytest.param([("C1", 100, CANCELLED), ("C2", 5, CANCELLED)], id="cancelled-as-a-whole"),
+])
+def test_a_partly_cancelled_order_is_not_ahead_of_a_newer_export(make_order_file, fresh, fresh_last):
+    """只取消了部分商品的订单仍在进行，进度看没取消的商品。"""
+    def rows(lines):
+        return [("SO-T9", status, c_code, "B", "C", "N", "M", "0603", quantity, 0.1, None) for c_code, quantity, status in lines]
+
+    stale_path = make_order_file("stale.xlsx", *rows([("C1", 100, "开始打包"), ("C2", 5, CANCELLED)]))
+    fresh_path = make_order_file("fresh.xlsx", *rows(fresh))
+    paths = [stale_path, fresh_path] if fresh_last else [fresh_path, stale_path]
+    assert [(line.c_code, line.quantity, line.status) for line in read_order_files(paths)] == fresh
+
+
+def test_a_partly_signed_order_names_the_file_and_the_order(make_order_file):
+    path = make_order_file("mixed.xlsx", _line("已发货", SIGNED_AT), _line("已发货"))
+    with pytest.raises(ValueError, match=r"mixed\.xlsx：订单 SO-T9 .*签收"):
+        read_order_file(path)
+
+
+def test_a_cancelled_line_does_not_count_as_unsigned(make_order_file):
+    path = make_order_file("partly-cancelled.xlsx", _line("已发货", SIGNED_AT), _line(CANCELLED))
+    assert [line.status for line in read_order_file(path)] == ["已发货", CANCELLED]
+
+
 def test_overlapping_exports_with_equal_progress_take_the_later_file(make_order_file):
     first = make_order_file("first.xlsx", _line("立创商城处理中"))
     second = make_order_file("second.xlsx", _line("开始打包"))

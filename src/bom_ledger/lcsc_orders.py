@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -69,7 +69,7 @@ def _number(value) -> Decimal | None:
 
 
 def read_order_file(path: Path) -> list[OrderLine]:
-    """解析一份立创「物料明细对账单」导出：表头行含订单编号；丢弃合计行，已取消的订单保留给导入时取消采购单；明细行缺订单编号或订单状态、订购数量不是正整数或单价不是非负数时报错。
+    """解析一份立创「物料明细对账单」导出：表头行含订单编号；丢弃合计行，已取消的订单保留给导入时取消采购单；明细行缺订单编号或订单状态、订购数量不是正整数或单价不是非负数时报错，同一订单只有一部分商品签收时也报错。
 
     费用行没有订单编号与商品编号，紧跟在所属订单的商品行之后，按位置归属，金额记入该订单各行的 freight（spec 2026-12-21 §2.2、§3.3）。
     """
@@ -125,7 +125,16 @@ def read_order_file(path: Path) -> list[OrderLine]:
                 bom_tag=text["bom_tag"],
             )
         )
+    _check_signing(path, lines)
     return [replace(line, freight=freight.get(line.order_no, Decimal(0))) for line in lines]
+
+
+def _check_signing(path: Path, lines: list[OrderLine]) -> None:
+    """同一订单的商品一起签收；导入按整张订单收货，只签收了一部分时报错，不猜哪些到了（spec 2026-12-25 Q10）。"""
+    signed: dict[str, bool] = {}
+    for line in lines:
+        if line.status != CANCELLED and signed.setdefault(line.order_no, line.received_at is not None) != (line.received_at is not None):
+            raise ValueError(f"{path}：订单 {line.order_no} 的商品有的有签收日期、有的没有，立创的导出可能改版了")
 
 
 def _fee(path: Path, row: list, cell: dict, paid_col: int | None, lines: list[OrderLine]) -> tuple[str, Decimal]:
@@ -151,21 +160,22 @@ def _text(value) -> str:
 
 
 def read_order_files(paths: list[Path]) -> list[OrderLine]:
-    """合并多份导出；重复导出的行保留进度最高的一份（从高到低为已签收、已取消、已发货、其他），进度相同时取后读的文件，旧导出因此不会让订单回退。
+    """合并多份导出；同一订单整张取自进度最高的一份（从高到低为已签收、已取消、已发货、其他），进度相同时取后读的文件，旧导出因此不会让订单回退。
 
-    同一份导出中订单编号、C 编号、数量与下单时间都相同的多行是不同的购买，都保留；不同导出之间按它们在各自文件中的出现序号一一对应。
+    不按行合并：在途时部分退款或缺货后，新导出的数量会变小或少几行，按行合并会把旧导出的行也留下（spec 2026-12-25 §2.1）。
     """
-    merged: dict[tuple, OrderLine] = {}
+    merged: dict[str, list[OrderLine]] = {}
     for path in paths:
-        seen: Counter[tuple] = Counter()
+        orders: dict[str, list[OrderLine]] = defaultdict(list)
         for line in read_order_file(path):
-            base = (line.order_no, line.c_code, line.quantity, line.ordered_at)
-            key = (*base, seen[base])
-            seen[base] += 1
-            if key not in merged or _progress(line) >= _progress(merged[key]):
-                merged[key] = line
-    return list(merged.values())
+            orders[line.order_no].append(line)
+        for order_no, lines in orders.items():
+            if order_no not in merged or _progress(lines) >= _progress(merged[order_no]):
+                merged[order_no] = lines
+    return [line for lines in merged.values() for line in lines]
 
 
-def _progress(line: OrderLine) -> tuple[bool, bool, bool]:
-    return (line.received_at is not None, line.status == CANCELLED, line.status == SHIPPED)
+def _progress(lines: list[OrderLine]) -> tuple[bool, bool, bool]:
+    """一张订单的进度；只取消了部分商品时看没取消的，全部取消才算已取消。"""
+    active = [line for line in lines if line.status != CANCELLED]
+    return (any(line.received_at is not None for line in active), not active, any(line.status == SHIPPED for line in active))
