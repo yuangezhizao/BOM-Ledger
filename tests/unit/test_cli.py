@@ -3,6 +3,7 @@ from click.testing import CliRunner
 
 from bom_ledger import cli
 from bom_ledger.cli import main
+from bom_ledger.image_sync import ImageSyncResult
 from bom_ledger.orders_sync import OrderSyncResult
 from bom_ledger.taobao_map import update_map
 from bom_ledger.taobao_orders import read_hars
@@ -187,3 +188,43 @@ def test_import_taobao_reports_changed_orders_only_when_there_are_some(tmp_path,
         )
     assert [len(lines) for lines in outputs] == [1, 2]
     assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出和对应表一致"
+
+
+def test_import_images_reads_both_folders_and_lists_parts_without_a_picture(tmp_path, monkeypatch):
+    export = write_har(
+        tmp_path / "淘宝.har", order("1", "交易成功", [item("甲", item_id="11", pic="//t/a.jpg")], "1.00")
+    )
+    seen = {}
+
+    def sync(client, lcsc, taobao, progress):
+        seen.update(lcsc=lcsc.folder, taobao=taobao.folder, new=list(taobao._lines))
+        progress(1, 3)
+        progress(3, 3)
+        return seen["result"]
+
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "sync_images", sync)
+    outputs = []
+    for r in (ImageSyncResult(uploaded=3), ImageSyncResult(uploaded=1, missing=["C1", "TB-2"], failed=["C3"])):
+        seen["result"] = r
+        result = CliRunner().invoke(main, ["import-images", "--images", str(tmp_path), str(export)])
+        assert result.exit_code == 0
+        outputs.append(result.stdout.splitlines())
+    assert result.stderr == "已处理 3/3\n"
+    assert (seen["lcsc"], seen["taobao"]) == (tmp_path / "lcsc/images", tmp_path / "taobao/images")
+    assert seen["new"] == ["11"]
+    assert CliRunner().invoke(main, ["import-images", "--images", str(tmp_path)]).exit_code == 0
+    assert seen["new"] == []
+    assert outputs == [
+        ["上传图片 3，没有图 0，没取到 0"],
+        ["上传图片 1，没有图 2，没取到 1", "没有图，可以在 App 中补拍：C1、TB-2", "没取到，再运行一次：C3"],
+    ]
+
+
+def test_import_images_rejects_a_bad_har_before_connecting(tmp_path, monkeypatch):
+    monkeypatch.delenv("INVENTREE_API_HOST", raising=False)
+    bad = tmp_path / "a.har"
+    bad.write_text("{}", encoding="utf-8")
+    result = CliRunner().invoke(main, ["import-images", "--images", str(tmp_path), str(bad)])
+    assert result.exit_code == 1
+    assert "不是含订单列表的 HAR" in result.output

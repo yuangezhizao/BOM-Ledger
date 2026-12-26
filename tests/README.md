@@ -33,6 +33,8 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_taobao_sync.py` | `taobao_sync.py` |
 | `unit/test_taobao_archive.py` | `taobao_archive.py` |
 | `unit/test_eda_search.py` | `eda_search.py` |
+| `unit/test_image_sources.py` | `image_sources.py` |
+| `unit/test_image_sync.py` | `image_sync.py` |
 | `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -45,6 +47,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
 | `integration/test_orders.py` | `orders_sync.py` |
+| `integration/test_images.py` | `image_sync.py`、`inventree_client.py` 的 `upload` |
 | `integration/test_taobao.py` | `taobao_sync.py`、`accounts.py` |
 
 本表即登记处，新增测试文件时同步更新。`tools/docs/` 下是文档检查脚本（`docs/superpowers/AGENTS.md`「检查」），文件名不以 `test_` 开头，pytest 不收集。
@@ -99,7 +102,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
   - 403 时提示该用哪个账号的令牌。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错。
 - `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
@@ -113,6 +116,11 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
 - `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；同一商品的两行不合并，各自保留单价；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货的改动或取消时报错，收货前发现商品行被另一个导入改过时不收货；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错。
 - `test_taobao_archive.py`：只归档交易成功且核对完的订单，每个账号一个文件，按时间升序，列以淘宝导出的列开头、顺序不变；整单的金额只写在第一行，金额都是两位小数；`parts.csv` 每个编号一行，各账号合并统计，列出买过的店铺，型号等空列取其他行的值；不出现跳过的商品、快递单号与 `mi_id`；重复运行不改文件；内容不同，或已归档的订单不再有入账的商品时报错，较旧的导出不影响。
+- `test_image_sources.py`：网络请求用替身。
+  - 立创先查国内站的手机版接口，没有时查网页用的接口，都明确没有时才用国际站，文件名标明来自哪个站；返回别的编号时不采用；国内站连不上或接口返回 404 时不换国际站；被限流时等两分钟再查，等几次仍不行就不再查。
+  - 失败时重试，连续 5 个零件失败后不再请求该网站，图片服务器单独计数；两次查询至少隔 1 秒；不是完整的图片时不保存；已保存的不再请求。返回的样子不认识时算没取到；重试也守间隔。
+  - 淘宝按 SKU 取已存的图；新商品取用时才下载原图并写进 `index.csv`，其余商品不下载；同一款式有几个地址时依次试；索引中文件丢失的那一行改成新下载的；中断留下的编号不再使用；连不上时算没取到。
+- `test_image_sync.py`：只给没有图的零件上传，运行期间补拍的图也不覆盖；C 编号先看立创的供应商零件；立创没有时才用淘宝的，文件名含编号与来源；没取到时不改用别的图；淘宝取最早购买的商品。
 
 ### 2.2 集成测试覆盖的内容
 
@@ -130,6 +138,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
   - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
 - `test_taobao.py`：用 `bom-ledger` 账号的令牌导入淘宝与立创的订单，采购单的创建者是它；在途时退款的商品不收货，全部退款的采购单取消；两个账号可重复创建；`bom-ledger` 不能管理账号，也不能删库位。
+- `test_images.py`：用 `bom-ledger` 账号上传 jpg 与 webp，文件名含编号；再运行不改已有的图；不是图片的内容被拒绝。
 
 ## 3. 命名
 

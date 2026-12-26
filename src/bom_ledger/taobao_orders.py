@@ -38,6 +38,8 @@ class TaobaoLine:
     list_price: str = ""
     """优惠前的单价。"""
     refund: str = ""
+    picture: str = ""
+    """商品图原图的地址；没有时为空。"""
 
     @property
     def key(self) -> tuple[str, str]:
@@ -178,7 +180,14 @@ def _line(path: Path, order_no: str, sub_order_no: str, platform: str, item: dic
         sub_order_no=sub_order_no,
         list_price=_yuan({"value": prices["promotion"]}),
         refund=item.get("refundStatus") or "",
+        picture=_picture(item.get("pic")),
     )
+
+
+def _picture(url: str | None) -> str:
+    """返回中多是缩略图，去掉「_200x200.jpg」即为原图；地址常省略协议。"""
+    url = re.sub(r"_\d+x\d+\.\w+$", "", url or "")
+    return f"https:{url}" if url.startswith("//") else url
 
 
 def _yuan(fee: dict | None) -> str:

@@ -48,7 +48,7 @@ docker compose up -d
 | --- | --- | --- |
 | `admin`（`invoke superuser` 建的管理员） | 第一次运行 `setup` 与 `accounts` | 超级管理员 |
 | 自己的账号 | App 与网页中的全部操作，含运维 | 超级管理员 |
-| `bom-ledger` | `import-orders`、`import-taobao` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
+| `bom-ledger` | `import-orders`、`import-taobao`、`import-images` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
 
 SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `admin` 的令牌，不要从外部经公网发送用户名与密码：
 
