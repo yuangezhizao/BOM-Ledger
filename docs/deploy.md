@@ -86,7 +86,15 @@ docker run --rm --network inventree_default -e INVENTREE_API_HOST=http://inventr
 ```
 
 - 回退或固定版本：拉取 `:sha-<7 位提交号>`，或按 CI run 摘要中的 digest 拉取 `@sha256:…`。在同一提交上重跑发布会用同一份源码的新构建覆盖 `sha-` tag，需要逐字节固定时按 digest 拉取。
-- 核对镜像由本仓 `dev` 上的 CI 构建（可选，要装 `gh` 并登录）：`gh attestation verify oci://ghcr.io/yuangezhizao/bom-ledger:dev --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`。
+- 核对镜像由本仓 `dev` 上的 CI 构建（可选，要装 `gh` 并登录）：先取拉取到的镜像的 digest，核对与运行都用它。不要核对 `:dev` 再运行 `:dev`：核对时 `gh` 会重新查询这个 tag，它可能已指向另一个镜像，核对通过的就不是要运行的那个。
+
+```bash
+docker pull ghcr.io/yuangezhizao/bom-ledger:dev
+image=$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/yuangezhizao/bom-ledger:dev)
+gh attestation verify "oci://${image}" --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev
+```
+
+- 核对通过后，把上面 `docker run` 中的 `ghcr.io/yuangezhizao/bom-ledger:dev` 换成 `"${image}"`；核对失败时不要运行。
 - 本地构建（开发用）：`docker build -t bom-ledger .`，运行时把镜像名换成 `bom-ledger`。
 - 在 InvenTree 所在的机器上运行：容器加入 InvenTree compose 的默认网络 `inventree_default`，直连 server，令牌不经公网传输。
 - 先在宿主机设置环境变量 `INVENTREE_API_TOKEN`；`-e` 只写变量名，令牌不出现在命令行中。

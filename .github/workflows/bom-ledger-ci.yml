@@ -62,6 +62,12 @@ jobs:
           bash scripts/inventree-dev.sh "${dir}"
           # 条码插件不随实例安装；在启动前复制，setup 与集成测试再启用它（spec 2026-12-22 §3.3）
           bash scripts/inventree-plugin.sh "${dir}"
+          # 部分 runner 自带的 outbound-proxy 监听 127.0.0.2:443，绑定 0.0.0.0:443 会失败（actions/runner-images#15496）；CI 不用 443，只绑定 127.0.0.1。
+          # 占用者写成摘要页的注解，冲突不再发生时也能看出是谁（spec 2026-12-25 §3.3）
+          # 只用来提示，查询失败不影响启动
+          holder=$(sudo ss -H -ltnp 'sport = :443' | awk '{ print $4, $6 }') || holder=''
+          [ -z "${holder}" ] || echo "::notice title=443 端口已被占用::${holder//$'\n'/%0A}"
+          export INVENTREE_HTTPS_PORT=127.0.0.1:443
           (cd "${dir}" && docker compose up -d --wait --wait-timeout 300 && docker compose ps)
           echo "INVENTREE_SETUP_SECONDS=$(( $(date +%s) - s ))" >> "${GITHUB_ENV}"
           # 先赋值再写入：命令替换写在 echo 的参数中时，失败不会触发 set -e

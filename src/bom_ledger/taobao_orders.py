@@ -17,7 +17,9 @@ TOP_UP = "充值成功"
 REFUNDED = "退款成功"
 TAOBAO, TMALL = "淘宝", "天猫"
 ITEM_HOSTS = {TAOBAO: "item.taobao.com", TMALL: "detail.tmall.com"}
-_PROGRESS = {PAID: 1, SHIPPED: 2, SUCCESS: 3, **dict.fromkeys(CLOSED, 3)}
+_PROGRESS = {PAID: 1, SHIPPED: 2, SUCCESS: 3, TOP_UP: 3, **dict.fromkeys(CLOSED, 3)}
+# 不认识的状态排在最前，不会被同一订单的其他记录盖掉，留给导入时报错
+_UNKNOWN = 4
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,7 @@ class TaobaoOrder:
 
 
 def read_har(path: Path) -> list[TaobaoOrder]:
-    """每页订单是一次 queryboughtlist 请求；同一订单出现多次时取一次。"""
+    """每页订单是一次 queryboughtlist 请求；同一订单出现多次时取进度最高的一次。"""
     try:
         entries = json.loads(Path(path).read_text(encoding="utf-8"))["log"]["entries"]
         pages = [_page(entry) for entry in entries if "queryboughtlist" in entry["request"]["url"].lower()]
@@ -70,7 +72,7 @@ def read_har(path: Path) -> list[TaobaoOrder]:
         raise ValueError(f"{path}：不是含订单列表的 HAR（{type(exc).__name__}: {exc}）") from None
     if not components:
         raise ValueError(f"{path}：HAR 中没有订单列表的请求 queryboughtlist")
-    orders = {}
+    orders: dict[str, TaobaoOrder] = {}
     for page in components:
         known = {key.split("_")[1] for key in page if key.startswith("shopInfo_")}
         for key, value in page.items():
@@ -79,7 +81,7 @@ def read_har(path: Path) -> list[TaobaoOrder]:
             if key.startswith("shopInfo_"):
                 order_no = key.split("_")[1]
                 try:
-                    orders[order_no] = _order(path, order_no, value["fields"], page)
+                    _keep_furthest(orders, _order(path, order_no, value["fields"], page))
                 except (KeyError, TypeError, AttributeError) as exc:
                     raise ValueError(f"{path}：订单 {order_no} 的字段与预期不同，淘宝的接口可能改版了（{type(exc).__name__}: {exc}）") from None
     if not orders:
@@ -92,10 +94,14 @@ def read_hars(paths: list[Path]) -> list[TaobaoOrder]:
     merged: dict[str, TaobaoOrder] = {}
     for path in paths:
         for order in read_har(path):
-            old = merged.get(order.order_no)
-            if old is None or _PROGRESS.get(order.status, 0) >= _PROGRESS.get(old.status, 0):
-                merged[order.order_no] = order
+            _keep_furthest(merged, order)
     return list(merged.values())
+
+
+def _keep_furthest(orders: dict[str, TaobaoOrder], order: TaobaoOrder) -> None:
+    old = orders.get(order.order_no)
+    if old is None or _PROGRESS.get(order.status, _UNKNOWN) >= _PROGRESS.get(old.status, _UNKNOWN):
+        orders[order.order_no] = order
 
 
 def _page(entry: dict) -> dict:

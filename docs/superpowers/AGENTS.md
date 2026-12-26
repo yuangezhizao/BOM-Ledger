@@ -12,6 +12,9 @@
 - **提问附推荐**：每个问题写明备选、推荐与理由；涉及外部工具或通行做法时，先联网查官方文档与最佳实践。
 - **改为 ready 前**：完整看一遍 spec、plan、PR 正文与每个提交的说明，更新成与代码一致，并告诉作者改了哪些；再按「合并前精简」处理。
 - **ready 不等于合并**：满足合并条件后只改为 ready，由作者合并。
+- **合并前发一次审查记录**：全部审查（含改为 ready 后的 Codex）结束、问题处理完之后，在 PR 评论区发一条审查记录，供以后的 PR 参考；中途不发，避免反复修改。
+  - 每一轮：全量还是增量、审查的提交、模型与思考等级、结果与处理。
+  - 总结：哪些做法有效、漏了什么、下次怎样改进；可以沿用的做法同时写进 plan 附录。
 - **PR 评论的第一行标明模型**：如 ``> `[Pi] (github-copilot) claude-opus-5.6 • high` ``，在 Cursor 中写 ``> `[Cursor] <模型名>` ``。
 
 ## 写法
@@ -72,7 +75,7 @@
 | 推送报 `Invalid username or token`（Cursor 注入 `~/.gitconfig` 的令牌已过期）；强制推送后获取 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.1 |
 | 把 spec 与 plan 的提交连同 fixup 移到最后 | [PR5 plan](plans/2026-12-22-stocktake-locations.md) 附录 A.1 |
 | 逐个提交跑单元测试 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.4 |
-| 用子代理并行审查；没有子代理工具或要拿掉 GitHub 凭据时用独立的 pi 进程 | [PR7 plan](plans/2026-12-24-taobao-orders.md) 附录 A.3；[PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.5 |
+| 用子代理并行审查；没有子代理工具或要拿掉 GitHub 凭据时用独立的 pi 进程 | [PR8 plan](plans/2026-12-25-ci-and-in-transit.md) 附录 A.2；[PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.5 |
 | 草稿 Build 与在其上起新 Agent | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.2 |
 | 本机试跑 `.cursor/` 的环境脚本 | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.4 |
 | Docker 自定义网络不通 | [PR2 plan](plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.5 |
@@ -81,6 +84,7 @@
 | 在 PR 上验证 `publish-image`；从 run 中取结果、核对包与签名；本机核对 `:dev` 的判定 | [PR3 plan](plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.3、A.4、A.6 |
 | 本机实例有真实数据时，另起一个空实例跑集成测试 | [PR7 plan](plans/2026-12-24-taobao-orders.md) 附录 A.1 |
 | 用真实数据重建开发实例 | [PR7 plan](plans/2026-12-24-taobao-orders.md) 附录 A.2 |
+| 用真实订单在空实例上比较几种导入 | [PR8 plan](plans/2026-12-25-ci-and-in-transit.md) 附录 A.1 |
 | 下载立创商城的对账单 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.3 |
 | 移动或改名文档、改标题后核对引用与链接 | [PR6 plan](plans/2026-12-23-docs-split.md) §4 |
 

@@ -274,7 +274,7 @@ flowchart LR
 服务器上的用法写进 README「运行镜像」：
 
 - 包公开，作者在服务器上直接 `docker pull ghcr.io/yuangezhizao/bom-ledger:dev`，不用登录（Q8），运行命令同现有的 `docker run …`。
-- 可选核对签名：README 中对 `:dev` 核对，run 摘要给出按 digest 核对的命令，都是 `gh attestation verify … --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`；要固定版本时按 digest 拉取，回退时用旧的 `sha-` tag。
+- 可选核对签名：`docs/deploy.md` §5 先取拉取到的镜像的 digest，核对与运行都用它（对 `:dev` 核对时，它可能已指向另一个镜像）；run 摘要也给出按 digest 核对的命令，都是 `gh attestation verify … --repo yuangezhizao/BOM-Ledger --source-ref refs/heads/dev --signer-workflow yuangezhizao/BOM-Ledger/.github/workflows/bom-ledger-ci.yml@refs/heads/dev`；要固定版本时按 digest 拉取，回退时用旧的 `sha-` tag。
 - CI 不连服务器（Q7）。
 
 ### 3.6 `shellcheck`
@@ -354,7 +354,7 @@ flowchart LR
 - **GHCR 的旧版本**：每次 `dev` 推送留下一个 `sha-` 版本（约 49 MB 压缩层）与签名；公开包免费，旧版本只为回退保留，需要时清理。
 - **`sha-` tag 可能被覆盖**：在同一提交上重跑发布会以新 digest 覆盖它，旧镜像变为 untagged、仍可按 digest 拉取（Q13）。
 - **镜像公开**：任何人都能拉取运行镜像与旧版本；其中只有已公开的本仓代码与公开依赖，不含令牌与订单数据（Q8）。
-- **第三方 Action 用可变标签**：`publish-image` 带写包与签名的权限运行它们，上游标签被攻陷时可以窃取令牌、推送恶意镜像（Codex 安全审查 P1）；与参考仓一样暂时接受（Q10）。服务器拉取前可用 `gh attestation verify` 核对来源。
+- **第三方 Action 用可变标签**：`publish-image` 带写包与签名的权限运行它们，上游标签被攻陷时可以窃取令牌、推送恶意镜像（Codex 安全审查 P1）；与参考仓一样暂时接受（Q10）。服务器拉取后、运行前可按 digest 用 `gh attestation verify` 核对来源（`docs/deploy.md` §5）。
 - **与参考仓相同、暂不修改的写法**（2026-12-16 合并前审查中指出，作者决定只记录）：
   - `set -o pipefail` 下 `tailscale version | head -1`（`cloud-env-image.yml`）：`head` 先退出时上游可能收到 SIGPIPE，理论上会偶发失败；rkmpi、rknn 例程、toolkit、rknn_model_zoo 仓的 `gcc --version | head -1` 相同。
   - 「核对 digest」一步没有写 `set -euo pipefail`（`bom-ledger-ci.yml`）：Actions 的 `shell: bash` 已带 `-e -o pipefail`，该步也显式 `exit 1`；luckfox-pico、lvgl、rkmpi、rknn 例程仓都有不写 `set -e` 的多行步骤。

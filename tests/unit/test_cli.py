@@ -1,7 +1,14 @@
 import openpyxl
 from click.testing import CliRunner
 
+from bom_ledger import cli
 from bom_ledger.cli import main
+from bom_ledger.orders_sync import OrderSyncResult
+from bom_ledger.taobao_map import update_map
+from bom_ledger.taobao_orders import read_hars
+from bom_ledger.taobao_sync import TaobaoSyncResult
+from tests.taobao import item, order, write_har
+from tests.unit.test_orders_sync import BASICS, FakeInvenTree
 
 
 def test_version():
@@ -22,6 +29,17 @@ def test_import_orders_rejects_a_bad_file_before_connecting(tmp_path, monkeypatc
     assert "no-header.xlsx：前 10 行中没有含「订单编号」的表头行" in result.output
     assert "Traceback" not in result.output
     assert "需要设置" not in result.output
+
+
+def test_import_orders_reports_changed_orders_only_when_there_are_some(order_file, monkeypatch):
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
+    outputs = []
+    for changed in (0, 2):
+        monkeypatch.setattr(cli, "sync_orders", lambda *args, changed=changed: OrderSyncResult(orders_changed=changed))
+        outputs.append(CliRunner().invoke(main, ["import-orders", str(order_file)]).output.splitlines())
+    assert [len(lines) for lines in outputs] == [1, 2]
+    assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出一致"
 
 
 def test_import_orders_rejects_a_directory(tmp_path):
@@ -117,12 +135,6 @@ def test_taobao_commands_read_files_without_inventree(tmp_path, monkeypatch):
 
 
 def test_import_taobao_reports_unchecked_products(tmp_path, monkeypatch):
-    from bom_ledger import cli
-    from bom_ledger.taobao_map import update_map
-    from bom_ledger.taobao_orders import read_hars
-    from tests.taobao import item, order, write_har
-    from tests.unit.test_orders_sync import BASICS, FakeInvenTree
-
     export = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲"), item("乙", item_id="2")], "2.00"))
     update_map(tmp_path / "map.csv", read_hars([export]), lambda word: [])
     monkeypatch.setattr(cli, "_client", FakeInvenTree)
@@ -131,3 +143,16 @@ def test_import_taobao_reports_unchecked_products(tmp_path, monkeypatch):
     assert result.exit_code == 0
     assert "没有导入 1 单：其中 2 种商品在对应表中还没核对完" in result.output
     assert "在途采购单" not in result.output
+
+
+def test_import_taobao_reports_changed_orders_only_when_there_are_some(tmp_path, monkeypatch):
+    export, table = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲")], "1.00")), tmp_path / "map.csv"
+    update_map(table, read_hars([export]), lambda word: [])
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
+    outputs = []
+    for changed in (0, 2):
+        monkeypatch.setattr(cli, "sync_taobao", lambda *args, changed=changed: TaobaoSyncResult(orders_changed=changed))
+        outputs.append(CliRunner().invoke(main, ["import-taobao", str(export), "--map", str(table), "--account", "账号甲"]).output.splitlines())
+    assert [len(lines) for lines in outputs] == [1, 2]
+    assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出和对应表一致"

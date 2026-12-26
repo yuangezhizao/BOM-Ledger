@@ -74,6 +74,8 @@ def import_orders(files):
         f"订单行 {r.lines}，新建零件 {r.parts_created}，新建采购单 {r.orders_created}，收货 {r.orders_received}，"
         f"更新状态 {r.states_updated}，取消 {r.orders_cancelled}，写入参数 {r.parameters_written}，写入运费 {r.freight_written}"
     )
+    if r.orders_changed:
+        click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行，与本次导出一致")
 
 
 @main.command("archive-orders")
@@ -115,7 +117,7 @@ def import_taobao(files, map_path, account):
         f"更新状态 {r.states_updated}，取消 {r.orders_cancelled}，写入参数 {r.parameters_written}，写入运费 {r.freight_written}"
     )
     if r.orders_changed:
-        click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行：有商品退款，或对应表有改动")
+        click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行，与本次导出和对应表一致")
     if r.pending_orders:
         click.echo(f"没有导入 {r.pending_orders} 单：其中 {len(r.pending_products)} 种商品在对应表中还没核对完")
 

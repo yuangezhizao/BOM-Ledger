@@ -1,7 +1,7 @@
 # BOM-Ledger — 淘宝订单导入与 InvenTree 账号分配设计规格
 
 - **日期**：2026-12-24
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q8 均已定；真实数据的验证与作者在 App 中的确认见 plan §4.2；合并前审查的结果见 plan §4.3
+- **状态**：已合并（PR #7，合并提交 `e4a2da9`）；Q1–Q8 均已定；真实数据的验证与作者在 App 中的确认见 plan §4.2；合并前审查的结果见 plan §4.3
 - **分支**：`pi/taobao-orders`，起点 `origin/dev` `fde9571`（PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6) 合入），PR [#7](https://github.com/yuangezhizao/BOM-Ledger/pull/7)
 - **范围来源**：
   - PR5 spec [`2026-12-22-stocktake-locations-design.md`](2026-12-22-stocktake-locations-design.md) Q6：淘宝买的料当时不处理，导入与建档的规则另开 PR 定。
@@ -352,10 +352,13 @@ taobao/
 | 先推草稿 PR；改为 ready 但不合并 | 同上 |
 | 合并前更新 spec、plan、PR 正文与提交说明 | 同上 |
 | PR 评论的第一行标明模型 | 同上 |
+| 合并前总结每轮审查的模型、范围与结果，发到评论区 | 同上，PR8 新增 |
 | spec 表头与其他项目一致 | `docs/superpowers/AGENTS.md`「格式」，本 PR 新增 |
 | 更新上一个 PR 的状态不单独成提交 | `docs/superpowers/AGENTS.md`「改写已有文档」，本 PR 新增 |
 | 精简命令、QA 与附录；不记录整理提交的过程 | `docs/superpowers/AGENTS.md`「合并前精简」 |
-| `pi/` 开头的分支；只用 Cursor 当作者 | 不写，只适用于当前环境，由作者在会话中说明 |
+| 用 pi 开发时只用 Cursor 当作者；在 Cursor 中开发时可以带 `Co-authored-by` | 根 `AGENTS.md`「Cursor Cloud specific instructions」，PR8 新增 |
+| git 操作默认用 Cursor 的凭据，它不可用或评论 PR 时才用作者的账户 | 根 `AGENTS.md`「Cursor Cloud specific instructions」，PR8 新增 |
+| `pi/` 开头的分支 | 不写，只适用于当前环境，由作者在会话中说明 |
 | 审查的 XML 模板 | 不写进规则文件，每次审查前先商定；本次的做法见 plan 附录 A.3 |
 | 「遵循推荐」「我登录完成了」、文件日期 | 不写，是当次的答复 |
 

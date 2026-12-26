@@ -10,7 +10,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-24-taobao-orders-design.md`](../specs/2026-12-24-taobao-orders-design.md)（下称 spec）
 
-**状态：** 已实施，PR 已改为 ready、未合并；Task 1–9 已完成，验证与合并前审查见 §4。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据与可沿用的命令。
+**状态：** 已合并（PR #7，合并提交 `e4a2da9`）；Task 1–9 已完成，验证与合并前审查见 §4。本 plan 已精简：已完成的 Task 只留落地指针，提交的组织以 `git log` 为准，这里只留 git 中看不到的验证证据与可沿用的命令。
 
 ---
 

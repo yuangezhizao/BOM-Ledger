@@ -35,6 +35,26 @@ def test_overlapping_records_keep_the_further_status(tmp_path, statuses, expecte
     assert [o.status for o in read_hars(paths)] == [expected]
 
 
+def test_a_repeated_order_in_one_har_keeps_the_further_status(tmp_path):
+    """记录期间翻回看过的页时，同一订单出现多次。"""
+    pages = [order("1001", status, [item("甲")], "1.00") for status in ("交易成功", "卖家已发货")]
+    assert [o.status for o in read_har(write_har(tmp_path / "a.har", *pages))] == ["交易成功"]
+
+
+@pytest.mark.parametrize("statuses", [("交易成功", "退货退款成功"), ("退货退款成功", "交易成功"), ("退货退款成功", "充值成功")])
+def test_an_unknown_status_is_kept_for_the_import_to_reject(tmp_path, statuses):
+    """不认识的状态不能被同一订单的其他记录盖掉，否则导入时不会报错（spec 2026-12-24 §3.4）。"""
+    pages = [order("1001", status, [item("甲")], "1.00") for status in statuses]
+    assert [o.status for o in read_har(write_har(tmp_path / "one.har", *pages))] == ["退货退款成功"]
+    paths = [write_har(tmp_path / f"{i}.har", page) for i, page in enumerate(pages)]
+    assert [o.status for o in read_hars(paths)] == ["退货退款成功"]
+
+
+def test_a_finished_top_up_replaces_the_paid_one(tmp_path):
+    pages = [order("1001", status, [item("甲")], "1.00") for status in ("买家已付款", "充值成功")]
+    assert [o.status for o in read_har(write_har(tmp_path / "a.har", *pages))] == ["充值成功"]
+
+
 @pytest.mark.parametrize(("bad", "message"), [
     (dict(quantity=0), "订单 1001 .*商品数量"), (dict(price="面议"), "订单 1001 .*商品金额"), (dict(item_id=""), "订单 1001 .*商品 ID")])
 def test_bad_lines_name_the_order(tmp_path, bad, message):

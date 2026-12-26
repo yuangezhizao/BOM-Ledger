@@ -5,8 +5,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.orders_sync import (
-    COMPLETE, PACKAGE_PARAMETER, PART_MODEL, PENDING, PLACED, PO_MODEL, create_part, ensure_manufacturer_part, ensure_states, ensure_templates,
-    order_date, receive_outstanding, sync_freight, sync_order_parameters,
+    COMPLETE, PACKAGE_PARAMETER, PART_MODEL, PENDING, PLACED, PO_MODEL, PRICE, add_lines, cancel_order, create_part, ensure_manufacturer_part,
+    ensure_states, ensure_templates, order_date, receive_outstanding, sync_freight, sync_lines, sync_order_parameters,
 )
 from bom_ledger.setup_data import Basics, ensure_supplier
 from bom_ledger.taobao_map import SKIP, decided, part_details
@@ -15,7 +15,7 @@ from bom_ledger.taobao_orders import CLOSED, IN_TRANSIT, REFUNDED, SUCCESS, TAOB
 # 两个平台各是一个供应商，与立创商城并列；同一商品只属于一个平台
 WEBSITES = {TAOBAO: "https://www.taobao.com", TMALL: "https://www.tmall.com"}
 ORDER_FIELDS = {"下单时间": "ordered_at", "店铺": "shop", "淘宝账号": "account", "快递公司": "courier", "快递单号": "tracking_no"}
-CENT, PRICE = Decimal("0.01"), Decimal("0.000001")
+CENT = Decimal("0.01")
 
 
 @dataclass(frozen=True)
@@ -164,7 +164,7 @@ def sync_taobao(client: Client, basics: Basics, orders: list[TaobaoOrder], rows:
     for order in orders:
         po = existing.get(order.order_no)
         if order.order_no in void and po is not None and po["status"] == PLACED:
-            client.post(f"order/po/{po['pk']}/cancel/", {})
+            cancel_order(client, po["pk"], order.order_no)
             result.orders_cancelled += 1
     for entry in booked:
         order = entry.order
@@ -173,7 +173,7 @@ def sync_taobao(client: Client, basics: Basics, orders: list[TaobaoOrder], rows:
         if po is None:
             po = _create_order(client, suppliers[order.platform], supplier_parts, entry, result)
         elif placed:
-            result.orders_changed += _sync_lines(client, po["pk"], supplier_parts, entry)
+            result.orders_changed += sync_lines(client, po["pk"], order.order_no, _po_lines(po["pk"], supplier_parts, entry))
             result.freight_written += sync_freight(client, po["pk"], entry)
         if placed or po["status"] == COMPLETE:
             fields = _OrderFields(order.ordered_at, order.shop, account, order.courier, order.tracking_no)
@@ -181,7 +181,8 @@ def sync_taobao(client: Client, basics: Basics, orders: list[TaobaoOrder], rows:
         if not placed:
             continue
         if order.status == SUCCESS:
-            if receive_outstanding(client, po["pk"], basics.inbox, batch=order.order_no, locations=locations):
+            wanted = _po_lines(po["pk"], supplier_parts, entry)
+            if receive_outstanding(client, po["pk"], basics.inbox, batch=order.order_no, locations=locations, wanted=wanted):
                 result.orders_received += 1
         elif po.get("status_custom_key") != states[order.status]:
             client.patch(f"order/po/{po['pk']}/", {"status_custom_key": states[order.status]})
@@ -267,37 +268,12 @@ def _po_lines(po_pk: int, supplier_parts: dict[tuple[str, str], int], entry: Boo
              "purchase_price": str((li.amount / li.quantity).quantize(PRICE, ROUND_HALF_UP)), "purchase_price_currency": "CNY"} for li in entry.lines]
 
 
-def _sync_lines(client: Client, po_pk: int, supplier_parts: dict[tuple[str, str], int], entry: BookedOrder) -> bool:
-    """让在途采购单的商品行与本次导出、对应表一致，返回是否写入。
-
-    先补后删：中断时采购单仍是已下单，重新导入会接着改完；反过来可能删成空单。
-    """
-    def key(row: dict) -> tuple:
-        return row["part"], Decimal(str(row["quantity"])), Decimal(str(row["purchase_price"] or 0)).quantize(PRICE)
-
-    missing, extra = _po_lines(po_pk, supplier_parts, entry), []
-    for row in client.list("order/po-line/", order=po_pk):
-        same = next((line for line in missing if key(line) == key(row)), None)
-        if same is None:
-            extra.append(row)
-        else:
-            missing.remove(same)
-    if any(Decimal(str(row["received"])) for row in extra):
-        raise InvenTreeError(f"订单 {entry.order.order_no} 的采购单（pk {po_pk}）已收过货，其中的商品与本次导出不同；请在 InvenTree 中核对后手工处理")
-    for line in missing:
-        client.post("order/po-line/", line)
-    for row in extra:
-        client.delete(f"order/po-line/{row['pk']}/")
-    return bool(missing or extra)
-
-
 def _create_order(client: Client, supplier: int, supplier_parts: dict[tuple[str, str], int], entry: BookedOrder, result: TaobaoSyncResult) -> dict:
     order = entry.order
     po = client.post("order/po/", {
         "supplier": supplier, "supplier_reference": order.order_no, "description": order.ordered_at, "order_currency": "CNY",
         "start_date": order_date(order.ordered_at), "link": order.link})
-    for line in _po_lines(po["pk"], supplier_parts, entry):
-        client.post("order/po-line/", line)
+    add_lines(client, _po_lines(po["pk"], supplier_parts, entry))
     result.freight_written += sync_freight(client, po["pk"], entry, new=True)
     client.post(f"order/po/{po['pk']}/issue/", {})
     result.orders_created += 1

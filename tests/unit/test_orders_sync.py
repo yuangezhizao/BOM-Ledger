@@ -1,8 +1,10 @@
 import re
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 
+from bom_ledger import orders_sync
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, SHIPPED, OrderLine
 from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PLACED, PO_MODEL, receive_outstanding, sync_orders
@@ -15,7 +17,8 @@ BASICS = Basics(inbox=1, cabinet=2, bags=3, lcsc=7, component_root=100)
 class FakeInvenTree:
     """内存中的 InvenTree：只实现 sync_orders 用到的接口，状态流转与实测一致。
 
-    收齐后完成，只有待下单与已下单能取消；已完成的采购单被锁定，不能再改附加行（spec 2026-12-21 §2.8.1）；参数按「对象 + 模板」唯一。
+    收齐后完成，只有待下单与已下单能取消；已完成的采购单被锁定，不能再改附加行（spec 2026-12-21 §2.8.1）；参数按「对象 + 模板」唯一；
+    同一零件的商品行默认合并（spec 2026-12-25 §2.4）。
     """
 
     PATHS = ("part/", "company/", "company/part/", "company/part/manufacturer/", "part/category/", "generic/status/custom/",
@@ -74,6 +77,13 @@ class FakeInvenTree:
         if path == "order/po/":
             return self._add(path, {**data, "status": PENDING, "status_custom_key": None})
         if path == "order/po-line/":
+            # 默认并入同一零件已有的行（InvenTree 1.7.6 的 PurchaseOrderLineItemViewSet.create）
+            data = {**data, "purchase_price": str(round(Decimal(data["purchase_price"]), 6))}  # 单价存 6 位小数，恰好一半时取偶数
+            merge = data.pop("merge_items", True)
+            same = next((li for li in self.list(path, order=data["order"]) if li["part"] == data["part"]), None)
+            if merge and same is not None:
+                same["quantity"] = str(float(same["quantity"]) + float(data["quantity"]))
+                return same
             return self._add(path, {**data, "received": 0.0})
         if path == "order/po-extra-line/":
             self._locked(data["order"])
@@ -93,6 +103,10 @@ class FakeInvenTree:
                 po.setdefault("locations", []).append(item["location"])
             if all(li["received"] >= float(li["quantity"]) for li in self.list("order/po-line/", order=pk)):
                 po["status"], po["status_custom_key"] = COMPLETE, None
+        elif action == "complete":
+            if any(li["received"] < float(li["quantity"]) for li in self.list("order/po-line/", order=pk)):
+                raise InvenTreeError("Order has incomplete line items")
+            po["status"], po["status_custom_key"] = COMPLETE, None
         elif action == "cancel":
             if po["status"] not in (PENDING, PLACED):
                 raise InvenTreeError(f"POST {path} -> 400")
@@ -111,6 +125,8 @@ class FakeInvenTree:
         self.writes.append(("DELETE", path))
         base, row = self._row(path)
         self._locked(row["order"])
+        if row.get("received"):
+            raise InvenTreeError("Cannot delete a line item which has been received")
         self.rows[base].remove(row)
 
     def extras(self, order_no):
@@ -194,6 +210,175 @@ def test_custom_states_follow_the_lcsc_status_until_signed(inv):
         assert (inv.po("SO-A")["status"], inv.po("SO-A")["status_custom_key"]) == (PLACED, inv.state_key(key))
     assert counts(sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)])) == (0, 0, 1, 0, 0)
     assert inv.po("SO-A")["status"] == COMPLETE
+
+
+def quantities(inv, order_no):
+    return [(li["quantity"], li["received"]) for li in inv.list("order/po-line/", order=inv.po(order_no)["pk"])]
+
+
+def test_refund_in_transit_receives_only_what_was_shipped(inv):
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C2", quantity=5)])
+    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, quantity=17)])
+    assert (result.orders_changed, result.orders_received) == (1, 1)
+    assert quantities(inv, "SO-A") == [("17", 17.0)]
+    assert inv.po("SO-A")["status"] == COMPLETE
+
+
+def test_a_received_line_missing_from_the_export_stops_the_import(inv):
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100)])
+    inv.rows["order/po-line/"][0]["received"] = 3.0
+    with pytest.raises(InvenTreeError, match="订单 SO-A .*已收过货"):
+        sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, quantity=17)])
+    assert quantities(inv, "SO-A") == [("100", 3.0)]
+
+
+def test_more_received_than_ordered_stops_the_import(inv):
+    """手工收货可以超过订购数量；照常收齐其他行会多入库，删去其他行会把多收的当成正常。"""
+    lines = [line("SO-A", "开始打包", "C1"), line("SO-A", "开始打包", "C1")]
+    sync_orders(inv, BASICS, lines)
+    inv.rows["order/po-line/"][0]["received"] = 11.0
+    inv.writes.clear()
+    for fresh in ([line("SO-A", SHIPPED, "C1", SIGNED)] * 2, [line("SO-A", SHIPPED, "C1", SIGNED)]):
+        with pytest.raises(InvenTreeError, match="订单 SO-A .*超过订购数量"):
+            sync_orders(inv, BASICS, fresh)
+    assert inv.writes == []
+
+
+@pytest.mark.parametrize("received_row", [0, 1])
+def test_of_two_equal_lines_the_received_one_is_kept(inv, received_row):
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1"), line("SO-A", "开始打包", "C1")])
+    inv.rows["order/po-line/"][received_row]["received"] = 10.0
+    assert sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)]).orders_changed == 1
+    assert (inv.po("SO-A")["status"], quantities(inv, "SO-A")) == (COMPLETE, [("10", 10.0)])
+
+
+def test_a_cancelled_order_with_received_goods_is_not_cancelled_silently(inv):
+    """InvenTree 取消采购单时不会撤回已收的库存。"""
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])
+    inv.rows["order/po-line/"][0]["received"] = 3.0
+    with pytest.raises(InvenTreeError, match="订单 SO-A .*已收过货，不能自动取消"):
+        sync_orders(inv, BASICS, [line("SO-A", CANCELLED, "C1")])
+    assert inv.po("SO-A")["status"] == PLACED
+
+
+def test_an_order_is_completed_when_the_only_lines_left_were_received_by_hand(inv):
+    """InvenTree 只在收货时自动完成采购单，删去最后一条没收的商品行后不会。"""
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1"), line("SO-A", "开始打包", "C2", quantity=5)])
+    inv.rows["order/po-line/"][0]["received"] = 10.0
+    fresh = [line("SO-A", SHIPPED, "C1", SIGNED)]
+    result = sync_orders(inv, BASICS, fresh)
+    assert (result.orders_changed, result.orders_received) == (1, 0)
+    assert (inv.po("SO-A")["status"], quantities(inv, "SO-A")) == (COMPLETE, [("10", 10.0)])
+    inv.writes.clear()
+    assert counts(sync_orders(inv, BASICS, fresh)) == (0, 0, 0, 0, 0)
+    assert inv.writes == []
+
+
+def test_a_line_added_by_another_import_stops_receiving(inv, monkeypatch):
+    """两个导入同时更新一张采购单：对方补的行在本次对齐之后才出现，不能一起收进库存。"""
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])
+    real = orders_sync.sync_freight
+
+    def other_import(client, po_pk, *args, **kwargs):
+        [po_line] = inv.list("order/po-line/", order=po_pk)
+        inv._add("order/po-line/", {**po_line})
+        return real(client, po_pk, *args, **kwargs)
+
+    monkeypatch.setattr(orders_sync, "sync_freight", other_import)
+    with pytest.raises(InvenTreeError, match="订单 SO-A .*没有收货"):
+        sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)])
+    assert [received for _, received in quantities(inv, "SO-A")] == [0.0, 0.0]
+
+
+def test_more_received_by_hand_during_the_import_stops_receiving(inv, monkeypatch):
+    """商品行没变、只有已收数量变了时，收货前也要再查一次。"""
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")] * 2)
+    real = orders_sync.sync_freight
+
+    def received_by_hand(client, po_pk, *args, **kwargs):
+        inv.list("order/po-line/", order=po_pk)[0]["received"] = 11.0
+        return real(client, po_pk, *args, **kwargs)
+
+    monkeypatch.setattr(orders_sync, "sync_freight", received_by_hand)
+    with pytest.raises(InvenTreeError, match="订单 SO-A .*超过订购数量"):
+        sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)] * 2)
+    assert [received for _, received in quantities(inv, "SO-A")] == [11.0, 0.0]
+
+
+@pytest.mark.parametrize("price", ["0.0312505", "0.0312515", "0.0123445", "0.00818", "0.0000005"])
+def test_a_price_with_more_digits_than_inventree_keeps_is_not_a_change(inv, price):
+    lines = [replace(line("SO-A", "开始打包", "C1"), unit_price=Decimal(price))]
+    sync_orders(inv, BASICS, lines)
+    # 以前的版本把导出的单价原样交给 InvenTree 舍入，那时建的在途采购单也不应改动
+    inv.rows["order/po-line/"][0]["purchase_price"] = str(round(Decimal(price), 6))
+    inv.writes.clear()
+    assert sync_orders(inv, BASICS, lines).orders_changed == 0
+    assert inv.writes == []
+
+
+def test_a_line_whose_currency_was_changed_is_corrected(inv):
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])
+    inv.rows["order/po-line/"][0]["purchase_price_currency"] = "USD"
+    assert sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)]).orders_changed == 1
+    assert [li["purchase_price_currency"] for li in inv.rows["order/po-line/"]] == ["CNY"]
+
+
+def test_a_part_replaced_in_transit_is_created(inv):
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])
+    result = sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C2")])
+    assert (result.parts_created, result.orders_changed, result.orders_received) == (1, 1, 0)
+    [po_line] = inv.list("order/po-line/", order=inv.po("SO-A")["pk"])
+    assert po_line["part"] == next(sp["pk"] for sp in inv.rows["company/part/"] if sp["SKU"] == "C2")
+
+
+def test_reimport_in_transit_writes_nothing(inv):
+    """InvenTree 返回的数量与单价是数字，与导出的写法不同。"""
+    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C1", quantity=100)])
+    for po_line in inv.rows["order/po-line/"]:
+        po_line.update(quantity=100.0, purchase_price="0.100000")
+    inv.writes.clear()
+    assert sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100)] * 2).orders_changed == 0
+    assert inv.writes == []
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["before-write", "after-write"])
+def test_an_import_interrupted_at_any_write_is_finished_by_the_next_one(after):
+    """断网可能在写入之前，也可能在写入之后、收到响应之前。"""
+    fresh = [line("SO-A", SHIPPED, "C1", SIGNED, quantity=17), line("SO-A", SHIPPED, "C3", SIGNED, quantity=4)]
+
+    def run(fail_at):
+        inv = FakeInvenTree()
+        sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C2", quantity=5)])
+        for name in ("post", "delete"):
+            real = getattr(inv, name)
+
+            def flaky(path, *args, real=real):
+                nonlocal fail_at
+                hit = path.startswith("order/po-line/") and fail_at == 0
+                if path.startswith("order/po-line/"):
+                    fail_at -= 1
+                if hit and not after:
+                    raise InvenTreeError("断网")
+                result = real(path, *args)
+                if hit:
+                    raise InvenTreeError("断网")
+                return result
+
+            setattr(inv, name, flaky)
+        try:
+            sync_orders(inv, BASICS, fresh)
+            interrupted = False
+        except InvenTreeError:
+            interrupted = True
+            # 先补后删：中断时不会留下没有商品的采购单
+            assert quantities(inv, "SO-A")
+            sync_orders(inv, BASICS, fresh)
+        return interrupted, sorted(quantities(inv, "SO-A")), inv.po("SO-A")["status"]
+
+    expected = [("17", 17.0), ("4", 4.0)]
+    assert run(-1) == (False, expected, COMPLETE)
+    # 补两行、删两行，共 4 次写入
+    assert [run(i) for i in range(5)] == [(True, expected, COMPLETE)] * 4 + [(False, expected, COMPLETE)]
 
 
 def test_stale_export_does_not_touch_a_completed_order(inv):
