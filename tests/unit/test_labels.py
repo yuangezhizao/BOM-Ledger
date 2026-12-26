@@ -2,7 +2,18 @@ import json
 
 import pytest
 
-from bom_ledger.labels import HEIGHT, QR_LEFT, QR_TOP, SMALL, WIDTH, Label, ascii_note, location_barcode, qr_matrix, render
+from bom_ledger.labels import (
+    HEIGHT,
+    QR_LEFT,
+    QR_TOP,
+    SMALL,
+    WIDTH,
+    Label,
+    ascii_note,
+    location_barcode,
+    qr_matrix,
+    render,
+)
 
 
 def test_qr_codes_stay_25_modules_up_to_5_digit_keys():

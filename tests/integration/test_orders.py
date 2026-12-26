@@ -5,8 +5,8 @@ import pytest
 
 from bom_ledger.inventree_client import InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, read_order_file, read_order_files
-from tests.conftest import ORDER_HEADER, fee_row, order_row
 from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PO_MODEL, sync_orders
+from tests.conftest import ORDER_HEADER, fee_row, order_row
 
 pytestmark = pytest.mark.integration
 

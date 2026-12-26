@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
+
 @dataclass(frozen=True)
 class Layout:
     height: int

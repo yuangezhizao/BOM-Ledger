@@ -87,6 +87,7 @@ def test_drawer_labels_cover_every_drawer():
 def test_drawer_labels_refuse_a_duplicate_drawer_name():
     """B 柜下误建了一个 A-L01：批量打印不能静默选中其中一个，否则标签会指向错误的库位。"""
     import pytest
+
     from bom_ledger.cli import _drawer_labels
     with pytest.raises(ValueError, match="2 个名为 A-L01"):
         _drawer_labels(FakeLocations(cabinet_locations([{"pk": 999, "name": "A-L01", "parent": 3}])))
@@ -94,6 +95,7 @@ def test_drawer_labels_refuse_a_duplicate_drawer_name():
 
 def test_drawer_labels_refuse_a_moved_drawer():
     import pytest
+
     from bom_ledger.cli import _drawer_labels
     for parent in (101, 3):  # A-L01 被 App 挪到了 A-L02 下，或被挪到 B 柜下
         locations = cabinet_locations()
@@ -105,6 +107,7 @@ def test_drawer_labels_refuse_a_moved_drawer():
 def test_drawer_labels_refuse_a_missing_cabinet():
     """A 柜被删、抽屉落到顶层时，抽屉的 parent 与「不存在的柜」都是 None，也要报错。"""
     import pytest
+
     from bom_ledger.cli import _drawer_labels
     locations = [loc for loc in cabinet_locations() if loc["name"] != "A"]
     for loc in locations:

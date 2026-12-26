@@ -5,12 +5,38 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.orders_sync import (
-    COMPLETE, PACKAGE_PARAMETER, PART_MODEL, PENDING, PLACED, PO_MODEL, PRICE, add_lines, cancel_order, create_part, ensure_manufacturer_part,
-    ensure_states, ensure_templates, order_date, receive_outstanding, sync_freight, sync_lines, sync_order_parameters,
+    COMPLETE,
+    PACKAGE_PARAMETER,
+    PART_MODEL,
+    PENDING,
+    PLACED,
+    PO_MODEL,
+    PRICE,
+    add_lines,
+    cancel_order,
+    create_part,
+    ensure_manufacturer_part,
+    ensure_states,
+    ensure_templates,
+    order_date,
+    receive_outstanding,
+    sync_freight,
+    sync_lines,
+    sync_order_parameters,
 )
 from bom_ledger.setup_data import Basics, ensure_supplier
 from bom_ledger.taobao_map import SKIP, decided, part_details
-from bom_ledger.taobao_orders import CLOSED, IN_TRANSIT, REFUNDED, SUCCESS, TAOBAO, TMALL, TOP_UP, TaobaoLine, TaobaoOrder
+from bom_ledger.taobao_orders import (
+    CLOSED,
+    IN_TRANSIT,
+    REFUNDED,
+    SUCCESS,
+    TAOBAO,
+    TMALL,
+    TOP_UP,
+    TaobaoLine,
+    TaobaoOrder,
+)
 
 # 两个平台各是一个供应商，与立创商城并列；同一商品只属于一个平台
 WEBSITES = {TAOBAO: "https://www.taobao.com", TMALL: "https://www.tmall.com"}

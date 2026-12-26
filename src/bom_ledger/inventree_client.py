@@ -1,7 +1,6 @@
 import requests
 from inventree.api import InvenTreeAPI
 
-
 FORBIDDEN_HINT = "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
 
 

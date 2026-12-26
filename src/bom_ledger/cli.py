@@ -11,7 +11,16 @@ from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
-from bom_ledger.setup_data import CABINET, CURRENCY, drawer_specs, ensure_basics, ensure_currency, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import (
+    CABINET,
+    CURRENCY,
+    drawer_specs,
+    ensure_basics,
+    ensure_currency,
+    ensure_drawers,
+    ensure_plugin,
+    keep_depleted_stock,
+)
 from bom_ledger.taobao_archive import archive_taobao
 from bom_ledger.taobao_map import read_map, update_map
 from bom_ledger.taobao_orders import read_hars

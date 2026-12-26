@@ -1,6 +1,14 @@
 import pytest
 
-from bom_ledger.setup_data import PLUGIN_SLUG, drawer_specs, ensure_basics, ensure_currency, ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import (
+    PLUGIN_SLUG,
+    drawer_specs,
+    ensure_basics,
+    ensure_currency,
+    ensure_drawers,
+    ensure_plugin,
+    keep_depleted_stock,
+)
 
 pytestmark = pytest.mark.integration
 
