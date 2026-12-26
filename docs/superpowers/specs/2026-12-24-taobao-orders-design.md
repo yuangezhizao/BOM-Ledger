@@ -352,6 +352,7 @@ taobao/
 | 先推草稿 PR；改为 ready 但不合并 | 同上 |
 | 合并前更新 spec、plan、PR 正文与提交说明 | 同上 |
 | PR 评论的第一行标明模型 | 同上 |
+| 合并前总结每轮审查的模型、范围与结果，发到评论区 | 同上，PR8 新增 |
 | spec 表头与其他项目一致 | `docs/superpowers/AGENTS.md`「格式」，本 PR 新增 |
 | 更新上一个 PR 的状态不单独成提交 | `docs/superpowers/AGENTS.md`「改写已有文档」，本 PR 新增 |
 | 精简命令、QA 与附录；不记录整理提交的过程 | `docs/superpowers/AGENTS.md`「合并前精简」 |
