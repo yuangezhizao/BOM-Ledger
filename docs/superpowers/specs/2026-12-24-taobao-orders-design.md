@@ -1,7 +1,7 @@
 # BOM-Ledger — 淘宝订单导入与 InvenTree 账号分配设计规格
 
 - **日期**：2026-12-24
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q8 均已定；真实数据的验证与作者在 App 中的确认见 plan §4.2；合并前审查的结果见 plan §4.3
+- **状态**：已合并（PR #7，合并提交 `e4a2da9`）；Q1–Q8 均已定；真实数据的验证与作者在 App 中的确认见 plan §4.2；合并前审查的结果见 plan §4.3
 - **分支**：`pi/taobao-orders`，起点 `origin/dev` `fde9571`（PR [#6](https://github.com/yuangezhizao/BOM-Ledger/pull/6) 合入），PR [#7](https://github.com/yuangezhizao/BOM-Ledger/pull/7)
 - **范围来源**：
   - PR5 spec [`2026-12-22-stocktake-locations-design.md`](2026-12-22-stocktake-locations-design.md) Q6：淘宝买的料当时不处理，导入与建档的规则另开 PR 定。
