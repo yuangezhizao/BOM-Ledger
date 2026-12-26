@@ -147,7 +147,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 ## 5. 注意
 
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
-- 条码插件不随实例自动安装：CI 在启动实例前运行 `scripts/inventree-plugin.sh`；新的 Cloud Agent 中，跑集成测试前先运行 `bash scripts/inventree-plugin.sh ~/inventree-dev`。
+- 条码插件不随实例自动安装：CI 与 Cloud Agent 的 `install` 都运行 `scripts/inventree-plugin.sh`；自建的实例，或改了插件之后，跑集成测试前先运行 `bash scripts/inventree-plugin.sh <实例目录>`。
 - 实例中有真实的立创订单（订单编号为 `SO` 加数字）时，`integration/conftest.py` 的 `client` 使整组集成测试报错，不写入任何对象：这样的实例是留给作者检查真实数据的。改看 CI，或换成全新实例（根目录 `README.md`「开发」）；每个新的 Cloud Agent 启动时实例都是空的。
 - 只有 `test_orders_import_is_idempotent` 用固定的 SO-T1 至 SO-T3，它只验证幂等；其余集成测试的编号每次运行都不同，所以可以在同一个实例上反复运行。
 - 先写测试再实现时，新测试会在尚未修改的代码上真实写入；留下的对象要手工清理，或换成全新实例。

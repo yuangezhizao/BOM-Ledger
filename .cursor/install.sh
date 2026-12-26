@@ -48,6 +48,8 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 install -d -o ubuntu -g ubuntu "$inventree_dir"
 bash "$(dirname "$0")/../scripts/inventree-dev.sh" "$inventree_dir"
+# The barcode plugin lands in the snapshot too; `bom-ledger setup` enables it. On a VM whose instance is running this restarts inventree-server.
+bash "$(dirname "$0")/../scripts/inventree-plugin.sh" "$inventree_dir"
 # This script runs as root; hand the downloaded files back to ubuntu, as before the script was shared.
 cd "$inventree_dir"
 chown ubuntu:ubuntu docker-compose.yml Caddyfile .env
