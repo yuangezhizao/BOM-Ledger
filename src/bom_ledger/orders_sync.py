@@ -1,7 +1,7 @@
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Protocol
 
 from bom_ledger.inventree_client import Client, InvenTreeError
@@ -26,6 +26,8 @@ ORDER_PARAMETERS = {
     "bom标识": "bom_tag",
 }
 FREIGHT_REFERENCE = "运费"
+# InvenTree 的单价存 6 位小数，恰好一半时取偶数；写入前按同样的规则舍入，读回来才与导出一致
+PRICE = Decimal("0.000001")
 
 
 class Freight(Protocol):
@@ -54,6 +56,8 @@ class OrderSyncResult:
     orders_cancelled: int = 0
     parameters_written: int = 0
     freight_written: int = 0
+    orders_changed: int = 0
+    """商品行有改动的在途采购单。"""
 
 
 def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], result: OrderSyncResult) -> dict[str, int]:
@@ -168,6 +172,46 @@ def add_lines(client: Client, lines: list[dict]) -> None:
         client.post("order/po-line/", {**line, "merge_items": False})
 
 
+def _line_key(row: dict) -> tuple:
+    return row["part"], Decimal(str(row["quantity"])), Decimal(str(row["purchase_price"] or 0)), row["purchase_price_currency"]
+
+
+def _check_received(rows: list[dict], po_pk: int, order_no: str) -> None:
+    """手工多收时报错：多收的可能属于内容相同的另一行，照常收货会多入库。"""
+    if any(Decimal(str(row["received"])) > Decimal(str(row["quantity"])) for row in rows):
+        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）中有商品的已收数量超过订购数量；请在 InvenTree 中核对后手工处理")
+
+
+def sync_lines(client: Client, po_pk: int, order_no: str, wanted: list[dict]) -> bool:
+    """让在途采购单的商品行与 wanted（新建商品行的数据）一致，返回是否写入；收货前调用，在途时退款或缺货的料因此不会入库。
+
+    先补后删：中断时采购单仍是已下单，重新导入会接着改完；反过来可能删成空单。
+    手工收过货的行不能删，内容相同的几行中先保留它们。
+    """
+    missing, extra = list(wanted), []
+    rows = sorted(client.list("order/po-line/", order=po_pk), key=lambda row: not row["received"])
+    _check_received(rows, po_pk, order_no)
+    for row in rows:
+        same = next((line for line in missing if _line_key(line) == _line_key(row)), None)
+        if same is None:
+            extra.append(row)
+        else:
+            missing.remove(same)
+    if any(Decimal(str(row["received"])) for row in extra):
+        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，其中的商品与本次导出不同；请在 InvenTree 中核对后手工处理")
+    add_lines(client, missing)
+    for row in extra:
+        client.delete(f"order/po-line/{row['pk']}/")
+    return bool(missing or extra)
+
+
+def cancel_order(client: Client, po_pk: int, order_no: str) -> None:
+    """取消在途的采购单；手工收过货时报错，InvenTree 取消时不会撤回已收的库存。"""
+    if any(row["received"] for row in client.list("order/po-line/", order=po_pk)):
+        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，不能自动取消；请在 InvenTree 中核对库存后手工处理")
+    client.post(f"order/po/{po_pk}/cancel/", {})
+
+
 def sync_order_parameters(client: Client, templates: dict[str, int], existing: dict[tuple[int, int], dict],
                           po_pk: int, line, update: bool, fields: dict[str, str] = ORDER_PARAMETERS) -> int:
     """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
@@ -215,19 +259,28 @@ def ensure_states(client: Client, labels: set[str]) -> dict[str, int]:
     return states
 
 
-def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = "", locations: dict[int, int] | None = None) -> bool:
-    """收齐采购单的未收数量；batch 为库存项的批号，立创订单用订单编号（spec 2026-12-21 Q3）。
+def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = "", locations: dict[int, int] | None = None,
+                        wanted: list[dict] | None = None) -> bool:
+    """收齐采购单的未收数量并完成它，返回是否收了货；batch 为库存项的批号，立创与淘宝都用订单编号（spec 2026-12-21 Q3）。
 
     locations 按供应商零件指定收货的库位，没有列出的收到 location。
+    给出 wanted 时，采购单的商品行与它不同就报错、不收货：另一个导入可能正在更新同一张采购单，收货后不能再改。
     """
+    rows = client.list("order/po-line/", order=po_pk)
+    if wanted is not None and Counter(map(_line_key, rows)) != Counter(map(_line_key, wanted)):
+        raise InvenTreeError(f"订单 {batch} 的采购单（pk {po_pk}）的商品行与本次导出不同，可能有另一个导入正在运行，没有收货；等它结束后重新导入")
+    _check_received(rows, po_pk, batch)
     items = []
-    for li in client.list("order/po-line/", order=po_pk):
+    for li in rows:
         outstanding = Decimal(str(li["quantity"])) - Decimal(str(li["received"]))
         if outstanding > 0:
             items.append({"line_item": li["pk"], "quantity": str(outstanding),
                           "location": (locations or {}).get(li.get("part"), location), "batch_code": batch})
     if items:
         client.post(f"order/po/{po_pk}/receive/", {"location": location, "items": items})
+    else:
+        # 剩下的商品都已手工收过：InvenTree 只在收货时自动完成采购单
+        client.post(f"order/po/{po_pk}/complete/", {})
     return bool(items)
 
 
@@ -238,6 +291,7 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
     只处理已下单的采购单，旧导出因此不会重新打开已完成或已取消的采购单。
     立创已取消的订单：已下单的采购单随之取消，还没有采购单的不新建。
     待下单的采购单是上次导入中断留下的半成品，遇到时在任何写入之前停止导入。
+    已下单的采购单先改成与导出一致再收货：在途时部分退款或缺货的，数量与商品行随之改变（spec 2026-12-25 §3.2）。
     运费附加行在下单前写入，已下单时随导出同步；订单级信息写成采购单参数，已完成的采购单只补缺的（spec 2026-12-21 §3.4）。
     """
     existing = {po["supplier_reference"]: po for po in client.list("order/po/", supplier=basics.lcsc)}
@@ -251,16 +305,15 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
     cancelled = [order_no for order_no, ls in by_order.items() if all(line.status == CANCELLED for line in ls)]
     active = {order_no: [line for line in ls if line.status != CANCELLED] for order_no, ls in by_order.items() if order_no not in cancelled}
     result = OrderSyncResult(lines=sum(len(ls) for ls in active.values()))
-    new_lines = [line for order_no, ls in active.items() if order_no not in existing for line in ls]
-    supplier_parts = ensure_lcsc_parts(client, basics, new_lines, result)
     updatable = [ls for order_no, ls in active.items() if order_no not in existing or existing[order_no]["status"] == PLACED]
+    supplier_parts = ensure_lcsc_parts(client, basics, [line for ls in updatable for line in ls], result)
     states = ensure_states(client, {s for s in (lcsc_state(ls[0]) for ls in updatable) if s})
     templates = ensure_templates(client, PO_MODEL, list(ORDER_PARAMETERS)) if active else {}
     parameters = {(p["model_id"], p["template"]): p for p in client.list("parameter/", model_type=PO_MODEL)} if active else {}
     for order_no in cancelled:
         po = existing.get(order_no)
         if po is not None and po["status"] == PLACED:
-            client.post(f"order/po/{po['pk']}/cancel/", {})
+            cancel_order(client, po["pk"], order_no)
             result.orders_cancelled += 1
     for order_no, order_lines in active.items():
         state = lcsc_state(order_lines[0])
@@ -275,26 +328,27 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
                 "order_currency": "CNY",
                 "start_date": order_date(order_lines[0].ordered_at),
             })
-            add_lines(client, [{
-                "order": po["pk"],
-                "part": supplier_parts[line.c_code],
-                "quantity": str(line.quantity),
-                "purchase_price": str(line.unit_price),
-                "purchase_price_currency": "CNY",
-            } for line in order_lines])
+            add_lines(client, _po_lines(po["pk"], supplier_parts, order_lines))
             result.freight_written += sync_freight(client, po["pk"], order_lines[0], new=True)
             client.post(f"order/po/{po['pk']}/issue/", {})
             result.orders_created += 1
         elif placed:
+            result.orders_changed += sync_lines(client, po["pk"], order_no, _po_lines(po["pk"], supplier_parts, order_lines))
             result.freight_written += sync_freight(client, po["pk"], order_lines[0])
         if placed or po["status"] == COMPLETE:
             result.parameters_written += sync_order_parameters(client, templates, parameters, po["pk"], order_lines[0], update=placed)
         if not placed:
             continue
         if state is None:
-            if receive_outstanding(client, po["pk"], basics.inbox, batch=order_no):
+            wanted = _po_lines(po["pk"], supplier_parts, order_lines)
+            if receive_outstanding(client, po["pk"], basics.inbox, batch=order_no, wanted=wanted):
                 result.orders_received += 1
         elif po.get("status_custom_key") != states[state]:
             client.patch(f"order/po/{po['pk']}/", {"status_custom_key": states[state]})
             result.states_updated += 1
     return result
+
+
+def _po_lines(po_pk: int, supplier_parts: dict[str, int], lines: list[OrderLine]) -> list[dict]:
+    return [{"order": po_pk, "part": supplier_parts[line.c_code], "quantity": str(line.quantity),
+             "purchase_price": str(line.unit_price.quantize(PRICE, ROUND_HALF_EVEN)), "purchase_price_currency": "CNY"} for line in lines]

@@ -4,7 +4,7 @@ import openpyxl
 import pytest
 
 from bom_ledger.inventree_client import InvenTreeError
-from bom_ledger.lcsc_orders import CANCELLED, read_order_file
+from bom_ledger.lcsc_orders import CANCELLED, read_order_file, read_order_files
 from tests.conftest import ORDER_HEADER, fee_row, order_row
 from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PO_MODEL, sync_orders
 
@@ -69,16 +69,88 @@ def test_orders_follow_signing_and_ignore_stale_exports(client, basics, make_ord
     assert (after["status"], after["status_custom_key"]) == (completed["status"], completed["status_custom_key"])
 
 
+def test_refund_in_transit_receives_only_what_was_shipped(client, basics, make_order_file):
+    """在途时缺货：数量变小、少一行，签收后只收实发的数量。"""
+    run = uuid.uuid4().int % 10**9
+    order_no, c1, c2 = f"SO-U{run}-R", f"C95{run:09d}1", f"C95{run:09d}2"
+
+    def row(c_code, quantity, received=None):
+        return (order_no, "已发货", c_code, "HRE(芯声)", "贴片电容(MLCC)", "10uF ±10% 25V 编带", "CGA0603X5R106K250JT", "0603", quantity, 0.0512, received)
+
+    old = make_order_file("old.xlsx", row(c1, 100), row(c2, 5))
+    new = make_order_file("new.xlsx", row(c1, 17, "2026/12/11 15:00"))
+    assert sync_orders(client, basics, read_order_files([old])).orders_created == 1
+    again = sync_orders(client, basics, read_order_files([old]))
+    assert (again.orders_changed, again.states_updated) == (0, 0)
+    result = sync_orders(client, basics, read_order_files([new, old]))
+    assert (result.orders_changed, result.orders_received) == (1, 1)
+    po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
+    assert po["status"] == 30
+    assert [(float(li["quantity"]), float(li["received"])) for li in client.list("order/po-line/", order=po["pk"])] == [(17, 17)]
+    assert [float(i["quantity"]) for i in client.list("stock/", purchase_order=po["pk"])] == [17]
+
+
+def test_refund_after_the_rest_was_received_by_hand_completes_the_order(client, basics, make_order_file):
+    """InvenTree 只在收货时自动完成采购单；单价多于 6 位小数时，InvenTree 存的值与导出不同，不算改动。"""
+    run = uuid.uuid4().int % 10**9
+    order_no, c1, c2 = f"SO-U{run}-H", f"C93{run:09d}1", f"C93{run:09d}2"
+
+    def row(c_code, received=None):
+        return (order_no, "已发货", c_code, "B", "贴片电阻", "N", "M", "0603", 10, 0.0312505, received)
+
+    old = make_order_file("old.xlsx", row(c1), row(c2))
+    sync_orders(client, basics, read_order_files([old]))
+    assert sync_orders(client, basics, read_order_files([old])).orders_changed == 0
+    po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
+    first = min(client.list("order/po-line/", order=po["pk"]), key=lambda li: li["pk"])
+    client.post(f"order/po/{po['pk']}/receive/", {"location": basics.inbox, "items": [
+        {"line_item": first["pk"], "quantity": "10", "location": basics.inbox, "batch_code": ""}]})
+    new = make_order_file("new.xlsx", row(c1, "2026/12/11 15:00"))
+    result = sync_orders(client, basics, read_order_files([new]))
+    assert (result.orders_changed, result.orders_received) == (1, 0)
+    assert client.get(f"order/po/{po['pk']}/")["status"] == 30
+    assert [float(i["quantity"]) for i in client.list("stock/", purchase_order=po["pk"])] == [10]
+
+
+def test_goods_received_by_hand_stop_the_import_when_they_do_not_match(client, basics, make_order_file):
+    """InvenTree 允许多收，取消采购单时也不撤回库存；两种情况都停下，不改采购单与库存。"""
+    run = uuid.uuid4().int % 10**9
+
+    def row(order_no, status, received=None):
+        return (order_no, status, f"C91{run:09d}1", "B", "贴片电阻", "N", "M", "0603", 10, 0.1, received)
+
+    def import_rows(name, *rows):
+        return sync_orders(client, basics, read_order_files([make_order_file(name, *rows)]))
+
+    over, cancelled = f"SO-U{run}-O", f"SO-U{run}-C"
+    import_rows("old.xlsx", row(over, "已发货"), row(over, "已发货"), row(cancelled, "已发货"))
+    pks = {}
+    for order_no, quantity in ((over, "11"), (cancelled, "3")):
+        pks[order_no] = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)["pk"]
+        first = min(client.list("order/po-line/", order=pks[order_no]), key=lambda li: li["pk"])
+        client.post(f"order/po/{pks[order_no]}/receive/", {"location": basics.inbox, "items": [
+            {"line_item": first["pk"], "quantity": quantity, "location": basics.inbox, "batch_code": ""}]})
+    signed = row(over, "已发货", "2026/12/11 15:00")
+    with pytest.raises(InvenTreeError, match=f"订单 {over} .*超过订购数量"):
+        import_rows("signed.xlsx", signed, signed)
+    with pytest.raises(InvenTreeError, match=f"订单 {cancelled} .*已收过货，不能自动取消"):
+        import_rows("cancelled.xlsx", row(cancelled, CANCELLED))
+    for order_no, quantity in ((over, 11), (cancelled, 3)):
+        assert client.get(f"order/po/{pks[order_no]}/")["status"] == 20
+        assert [float(i["quantity"]) for i in client.list("stock/", purchase_order=pks[order_no])] == [quantity]
+
+
 def test_rows_with_the_same_part_stay_separate_lines_with_their_own_prices(client, basics, make_order_file):
     """InvenTree 默认把同一零件的商品行合并，单价沿用第一行的。"""
     run = uuid.uuid4().int % 10**9
     order_no = f"SO-U{run}-S"
     path = make_order_file("same.xlsx", *[(order_no, "已发货", f"C94{run:09d}1", "B", "贴片电阻", "N", "M", "0603", quantity, price, None)
                                           for quantity, price in ((10, 0.1), (20, 0.05))])
-    sync_orders(client, basics, read_order_file(path))
+    sync_orders(client, basics, read_order_files([path]))
     po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
     lines = client.list("order/po-line/", order=po["pk"])
     assert sorted((float(li["quantity"]), float(li["purchase_price"])) for li in lines) == [(10, 0.1), (20, 0.05)]
+    assert sync_orders(client, basics, read_order_files([path])).orders_changed == 0
 
 
 def test_pending_order_left_by_an_interrupted_run_fails_loudly(client, basics, make_order_file):

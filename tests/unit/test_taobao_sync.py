@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from bom_ledger import taobao_sync
 from bom_ledger.inventree_client import InvenTreeError
 from bom_ledger.orders_sync import PLACED
 from bom_ledger.taobao_map import COLUMNS
@@ -205,6 +206,21 @@ def test_an_interrupted_change_is_finished_by_the_next_run(inv, monkeypatch):
     assert (inv.po("1001")["status"], po_lines(inv)) == (COMPLETE, [("1", "1", D("0.75"), 1)])
 
 
+def test_a_line_added_by_another_import_stops_receiving(inv, monkeypatch):
+    run(inv, [order(status="卖家已发货")], [row()])
+    real = taobao_sync.sync_freight
+
+    def other_import(client, po_pk, *args, **kwargs):
+        [po_line] = inv.list("order/po-line/", order=po_pk)
+        inv._add("order/po-line/", {**po_line})
+        return real(client, po_pk, *args, **kwargs)
+
+    monkeypatch.setattr(taobao_sync, "sync_freight", other_import)
+    with pytest.raises(InvenTreeError, match="订单 1001 .*没有收货"):
+        run(inv, [order()], [row()])
+    assert [li["received"] for li in inv.rows["order/po-line/"]] == [0.0, 0.0]
+
+
 def test_an_order_refunded_as_a_whole_is_cancelled(inv):
     run(inv, [order(status="买家已付款")], [row()])
     refunded = [order(lines=[replace(line(), refund="退款成功")]), order("1002", lines=[replace(line(), refund="退款成功")])]
@@ -232,6 +248,16 @@ def test_blank_details_are_taken_from_other_rows_of_the_part(inv, empty):
     assert (part["name"], part["description"], part["keywords"]) == ("MC81", "编解码器", "B(乙) SOP-8")
     assert [c["name"] for c in inv.rows["part/category/"] if c["pk"] == part["category"]] == ["音频接口芯片"]
     assert [mp["MPN"] for mp in inv.rows["company/part/manufacturer/"]] == ["MC81"]
+
+
+@pytest.mark.parametrize(("status", "action"), [("交易关闭", "入账"), ("卖家已发货", "跳过")])
+def test_an_order_with_received_goods_is_not_cancelled_silently(inv, status, action):
+    """商品都跳过时淘宝的订单并没有取消，报错只说采购单。"""
+    run(inv, [order(status="卖家已发货")], [row()])
+    inv.rows["order/po-line/"][0]["received"] = 1.0
+    with pytest.raises(InvenTreeError, match="^订单 1001 的采购单（pk .*已收过货，不能自动取消"):
+        run(inv, [order(status=status)], [row(action=action)])
+    assert inv.po("1001")["status"] == 20
 
 
 def test_closed_orders_are_cancelled_once_and_never_created(inv):
