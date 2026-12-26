@@ -6,15 +6,17 @@ from bom_ledger.inventree_client import Client, InvenTreeError
 
 
 def _http_error(method):
-    return requests.exceptions.HTTPError({
-        "detail": "Error occurred during API request",
-        "url": "http://inventree.test/api/part/",
-        "method": method,
-        "status_code": 400,
-        "body": '{"name": ["This field is required."]}',
-        "headers": {"AUTHORIZATION": "Token secret-token"},
-        "data": {"name": ""},
-    })
+    return requests.exceptions.HTTPError(
+        {
+            "detail": "Error occurred during API request",
+            "url": "http://inventree.test/api/part/",
+            "method": method,
+            "status_code": 400,
+            "body": '{"name": ["This field is required."]}',
+            "headers": {"AUTHORIZATION": "Token secret-token"},
+            "data": {"name": ""},
+        }
+    )
 
 
 class FailingApi:
@@ -31,13 +33,17 @@ class FailingApi:
         raise _http_error("DELETE")
 
 
-@pytest.mark.parametrize("call", [
-    lambda c: c.list("part/"),
-    lambda c: c.get("part/1/"),
-    lambda c: c.post("part/", {"name": ""}),
-    lambda c: c.patch("part/1/", {"name": ""}),
-    lambda c: c.delete("part/1/"),
-], ids=["list", "get", "post", "patch", "delete"])
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.list("part/"),
+        lambda c: c.get("part/1/"),
+        lambda c: c.post("part/", {"name": ""}),
+        lambda c: c.patch("part/1/", {"name": ""}),
+        lambda c: c.delete("part/1/"),
+    ],
+    ids=["list", "get", "post", "patch", "delete"],
+)
 def test_http_error_does_not_leak_token(call):
     with pytest.raises(InvenTreeError) as info:
         call(Client(FailingApi()))
@@ -69,12 +75,16 @@ def test_http_error_without_detail_dict_uses_generic_message():
     assert info.value.__cause__ is None and info.value.__suppress_context__
 
 
-@pytest.mark.parametrize("error", [
-    ConnectionRefusedError("Could not connect to InvenTree server"),
-    ConnectionError("Authentication at InvenTree server failed"),
-    requests.exceptions.ReadTimeout("Read timed out"),
-    Exception("Host 'inventree.test' supplied without valid scheme"),
-], ids=["refused", "auth", "timeout", "scheme"])
+@pytest.mark.parametrize(
+    "error",
+    [
+        ConnectionRefusedError("Could not connect to InvenTree server"),
+        ConnectionError("Authentication at InvenTree server failed"),
+        requests.exceptions.ReadTimeout("Read timed out"),
+        Exception("Host 'inventree.test' supplied without valid scheme"),
+    ],
+    ids=["refused", "auth", "timeout", "scheme"],
+)
 def test_connect_failure_raises_one_line_error(monkeypatch, error):
     def fail(*args, **kwargs):
         raise error
@@ -85,11 +95,15 @@ def test_connect_failure_raises_one_line_error(monkeypatch, error):
     assert info.value.__cause__ is None and info.value.__suppress_context__
 
 
-@pytest.mark.parametrize("error", [
-    requests.exceptions.ConnectionError("Max retries exceeded with url: /api/part/"),
-    requests.exceptions.ReadTimeout("Read timed out"),
-    requests.exceptions.InvalidJSONError("Response content-type is not JSON"),
-], ids=["disconnected", "timeout", "not-json"])
+@pytest.mark.parametrize(
+    "error",
+    [
+        requests.exceptions.ConnectionError("Max retries exceeded with url: /api/part/"),
+        requests.exceptions.ReadTimeout("Read timed out"),
+        requests.exceptions.InvalidJSONError("Response content-type is not JSON"),
+    ],
+    ids=["disconnected", "timeout", "not-json"],
+)
 def test_request_failure_raises_one_line_error(error):
     class Api:
         def get(self, url, **kwargs):
@@ -122,8 +136,12 @@ class PagedApi:
             return list(self.items)
         start = int(params.get("offset", 0))
         end = start + self.page
-        return {"count": len(self.items), "next": f"http://x/api/{url}?offset={end}" if end < len(self.items) else None,
-                "previous": None, "results": self.items[start:end]}
+        return {
+            "count": len(self.items),
+            "next": f"http://x/api/{url}?offset={end}" if end < len(self.items) else None,
+            "previous": None,
+            "results": self.items[start:end],
+        }
 
 
 def test_list_returns_an_unpaginated_list_as_is():

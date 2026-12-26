@@ -133,7 +133,9 @@ def _check_signing(path: Path, lines: list[OrderLine]) -> None:
     """同一订单的商品一起签收；导入按整张订单收货，只签收了一部分时报错，不猜哪些到了（spec 2026-12-25 Q10）。"""
     signed: dict[str, bool] = {}
     for line in lines:
-        if line.status != CANCELLED and signed.setdefault(line.order_no, line.received_at is not None) != (line.received_at is not None):
+        if line.status != CANCELLED and signed.setdefault(line.order_no, line.received_at is not None) != (
+            line.received_at is not None
+        ):
             raise ValueError(f"{path}：订单 {line.order_no} 的商品有的有签收日期、有的没有，立创的导出可能改版了")
 
 
@@ -178,4 +180,8 @@ def read_order_files(paths: list[Path]) -> list[OrderLine]:
 def _progress(lines: list[OrderLine]) -> tuple[bool, bool, bool]:
     """一张订单的进度；只取消了部分商品时看没取消的，全部取消才算已取消。"""
     active = [line for line in lines if line.status != CANCELLED]
-    return (any(line.received_at is not None for line in active), not active, any(line.status == SHIPPED for line in active))
+    return (
+        any(line.received_at is not None for line in active),
+        not active,
+        any(line.status == SHIPPED for line in active),
+    )

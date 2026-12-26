@@ -63,6 +63,7 @@ bash scripts/inventree-dev.sh ~/inventree-dev
 - 脚本做什么见脚本中的注释，可以重复运行；Cloud Agent 的 `install` 与 CI 用的是同一个脚本。
 - 官方 `.env` 的站点地址是 `http://localhost`，由 Caddy 监听 80 端口，所以 API 地址就是 `http://localhost`。
 - 开发实例在 `.env` 里直接写管理员账号 `admin` / `dev-admin-pass`，启动时自动创建；部署时不要这样做，改用 `invoke superuser`。
+- 让本机的 `git blame` 跳过只改格式的提交（GitHub 上自动生效），每个克隆运行一次：`git config blame.ignoreRevsFile .git-blame-ignore-revs`。
 - 换成全新实例：`docker compose down` 后删除数据目录（`.env` 中 `INVENTREE_EXT_VOLUME` 指向的目录），再运行脚本。
 
 运行测试、测试的目录与新增约定见 `tests/README.md`。Cursor Cloud Agent 中 `.venv` 与一次性实例已就绪，运行测试的命令见根目录的 `AGENTS.md`。GitHub Actions 在每个指向 `dev` 的 PR 上用同样的一次性实例运行全部测试（`.github/AGENTS.md`）。

@@ -15,16 +15,42 @@ D = Decimal
 
 
 def line(item_id="1", quantity=1, price="1.00", style=""):
-    return TaobaoLine(item_id, style, f"商品{item_id}", f"https://item.taobao.com/item.htm?id={item_id}&mi_id=M", quantity, D(price))
+    return TaobaoLine(
+        item_id, style, f"商品{item_id}", f"https://item.taobao.com/item.htm?id={item_id}&mi_id=M", quantity, D(price)
+    )
 
 
-def order(no="1001", status="交易成功", lines=(line(),), paid="1.00", freight="0", at="2026-04-07 12:00:00", platform=TAOBAO, **extra):
+ONE_LINE = (line(),)
+
+
+def order(
+    no="1001",
+    status="交易成功",
+    lines=ONE_LINE,
+    paid="1.00",
+    freight="0",
+    at="2026-04-07 12:00:00",
+    platform=TAOBAO,
+    **extra,
+):
     return TaobaoOrder(no, at, status, "测试电子", D(paid), D(freight), tuple(lines), platform=platform, **extra)
 
 
 def row(item_id="1", action="入账", code="C81", pack="1", location="", style="", **extra):
-    return {name: "" for name in COLUMNS} | {"商品 ID": item_id, "型号款式": style, "处理": action, "编号": code, "每件个数": pack, "库位": location,
-                                             "型号": f"M{code}", "品牌": "B(乙)", "封装": "SOP-8", "分类": "音频接口芯片", "描述": "编解码器", **extra}
+    return {name: "" for name in COLUMNS} | {
+        "商品 ID": item_id,
+        "型号款式": style,
+        "处理": action,
+        "编号": code,
+        "每件个数": pack,
+        "库位": location,
+        "型号": f"M{code}",
+        "品牌": "B(乙)",
+        "封装": "SOP-8",
+        "分类": "音频接口芯片",
+        "描述": "编解码器",
+        **extra,
+    }
 
 
 @pytest.fixture
@@ -36,18 +62,26 @@ def run(inv, orders, rows, account="账号甲"):
     return sync_taobao(inv, BASICS, orders, rows, account)
 
 
-@pytest.mark.parametrize(("lines", "paid", "freight", "expected"), [
-    ([line(quantity=2, price="3.50")], "7.00", "0", ("0", ["7.00"])),
-    ([line(price="1.00"), line("2", 2, "3.00")], "10.00", "3.00", ("3.00", ["1.00", "6.00"])),
-    ([line(price="0.05", quantity=9), line("2", 6, "0.22")], "0.86", "0", ("0", ["0.22", "0.64"])),
-    ([line(price="1.00"), line("2", price="1.00"), line("3", price="1.00")], "1.00", "0", ("0", ["0.34", "0.33", "0.33"])),
-    ([line()], "0.00", "0", ("0", ["0.00"])),
-    ([line(price="0.00", quantity=2)], "1.11", "3.00", ("1.11", ["0.00"])),
-    ([line(price="0.00", quantity=1), line("2", 3, "0.00")], "0.40", "0", ("0", ["0.10", "0.30"])),
-    # 各行都进位到 1 分，多出的要从几行里扣，不能让一行变成负数
-    ([line(str(i)) for i in range(4)], "0.02", "0", ("0", ["0.00", "0.00", "0.01", "0.01"])),
-    ([line(price="2.00"), *(line(str(i)) for i in range(2, 10))], "0.05", "0", ("0", ["0.00"] * 4 + ["0.01"] * 5)),
-])
+@pytest.mark.parametrize(
+    ("lines", "paid", "freight", "expected"),
+    [
+        ([line(quantity=2, price="3.50")], "7.00", "0", ("0", ["7.00"])),
+        ([line(price="1.00"), line("2", 2, "3.00")], "10.00", "3.00", ("3.00", ["1.00", "6.00"])),
+        ([line(price="0.05", quantity=9), line("2", 6, "0.22")], "0.86", "0", ("0", ["0.22", "0.64"])),
+        (
+            [line(price="1.00"), line("2", price="1.00"), line("3", price="1.00")],
+            "1.00",
+            "0",
+            ("0", ["0.34", "0.33", "0.33"]),
+        ),
+        ([line()], "0.00", "0", ("0", ["0.00"])),
+        ([line(price="0.00", quantity=2)], "1.11", "3.00", ("1.11", ["0.00"])),
+        ([line(price="0.00", quantity=1), line("2", 3, "0.00")], "0.40", "0", ("0", ["0.10", "0.30"])),
+        # 各行都进位到 1 分，多出的要从几行里扣，不能让一行变成负数
+        ([line(str(i)) for i in range(4)], "0.02", "0", ("0", ["0.00", "0.00", "0.01", "0.01"])),
+        ([line(price="2.00"), *(line(str(i)) for i in range(2, 10))], "0.05", "0", ("0", ["0.00"] * 4 + ["0.01"] * 5)),
+    ],
+)
 def test_split_payment_always_adds_up_to_what_was_paid(lines, paid, freight, expected):
     billed, amounts = split_payment(order(lines=lines, paid=paid, freight=freight))
     assert (billed, amounts) == (D(expected[0]), [D(a) for a in expected[1]])
@@ -72,11 +106,28 @@ def test_refunded_lines_are_not_booked_and_need_no_decision():
 
 
 def test_a_successful_order_is_received_with_real_quantities(inv):
-    r = run(inv, [order(lines=[line(quantity=2, price="5.00")], paid="13.00", freight="3.00", platform=TMALL, link="https://trade.tmall.com/1001")], [row(pack="100")])
+    r = run(
+        inv,
+        [
+            order(
+                lines=[line(quantity=2, price="5.00")],
+                paid="13.00",
+                freight="3.00",
+                platform=TMALL,
+                link="https://trade.tmall.com/1001",
+            )
+        ],
+        [row(pack="100")],
+    )
     assert (r.lines, r.parts_created, r.orders_created, r.orders_received, r.freight_written) == (1, 1, 1, 1, 1)
     po = inv.po("1001")
     assert (po["status"], po["batches"], po["locations"], po["start_date"], po["description"]) == (
-        COMPLETE, {"1001"}, [BASICS.inbox], "2026-04-07", "2026-04-07 12:00:00")
+        COMPLETE,
+        {"1001"},
+        [BASICS.inbox],
+        "2026-04-07",
+        "2026-04-07 12:00:00",
+    )
     [po_line] = inv.rows["order/po-line/"]
     assert (po_line["quantity"], D(po_line["purchase_price"])) == ("200", D("0.05"))
     assert inv.params("1001") == {"下单时间": "2026-04-07 12:00:00", "店铺": "测试电子", "淘宝账号": "账号甲"}
@@ -85,14 +136,21 @@ def test_a_successful_order_is_received_with_real_quantities(inv):
     [part] = inv.rows["part/"]
     assert (part["IPN"], part["name"], part["description"]) == ("C81", "MC81", "编解码器")
     [sp] = inv.rows["company/part/"]
-    assert (sp["SKU"], sp["description"], sp["note"], sp["link"]) == ("1", "商品1", "测试电子", "https://item.taobao.com/item.htm?id=1&mi_id=M")
+    assert (sp["SKU"], sp["description"], sp["note"], sp["link"]) == (
+        "1",
+        "商品1",
+        "测试电子",
+        "https://item.taobao.com/item.htm?id=1&mi_id=M",
+    )
     assert sp["manufacturer_part"] == inv.rows["company/part/manufacturer/"][0]["pk"]
     assert [c["name"] for c in inv.rows["company/"] if c.get("is_supplier")] == ["天猫"]
 
 
 def test_reimport_writes_nothing(inv):
-    orders = [order(lines=[line(), line("2", style="红色")], paid="2.00", freight="0.50"),
-              order("1002", "卖家已发货", courier="中通快递", tracking_no="78001")]
+    orders = [
+        order(lines=[line(), line("2", style="红色")], paid="2.00", freight="0.50"),
+        order("1002", "卖家已发货", courier="中通快递", tracking_no="78001"),
+    ]
     rows = [row(), row("2", code="TB-00001", style="红色")]
     run(inv, orders, rows)
     inv.writes.clear()
@@ -169,7 +227,10 @@ def test_in_transit_then_received(inv):
 
 def po_lines(inv, no="1001"):
     skus = {sp["pk"]: sp["SKU"] for sp in inv.rows["company/part/"]}
-    return [(skus[li["part"]], li["quantity"], D(li["purchase_price"]), li["received"]) for li in inv.list("order/po-line/", order=inv.po(no)["pk"])]
+    return [
+        (skus[li["part"]], li["quantity"], D(li["purchase_price"]), li["received"])
+        for li in inv.list("order/po-line/", order=inv.po(no)["pk"])
+    ]
 
 
 def test_a_partial_refund_in_transit_is_not_received(inv):
@@ -179,7 +240,12 @@ def test_a_partial_refund_in_transit_is_not_received(inv):
     r = run(inv, [order(status="卖家已发货", lines=refunded, paid="5.50")], rows)
     assert (r.orders_changed, po_lines(inv)) == (1, [("1", "10", D("0.5"), 0)])
     r = run(inv, [order(lines=refunded, paid="5.50")], rows)
-    assert (r.orders_changed, r.orders_received, inv.po("1001")["status"], po_lines(inv)) == (0, 1, COMPLETE, [("1", "10", D("0.5"), 10)])
+    assert (r.orders_changed, r.orders_received, inv.po("1001")["status"], po_lines(inv)) == (
+        0,
+        1,
+        COMPLETE,
+        [("1", "10", D("0.5"), 10)],
+    )
 
 
 def test_changes_of_the_map_reach_orders_in_transit(inv):
@@ -223,7 +289,10 @@ def test_a_line_added_by_another_import_stops_receiving(inv, monkeypatch):
 
 def test_an_order_refunded_as_a_whole_is_cancelled(inv):
     run(inv, [order(status="买家已付款")], [row()])
-    refunded = [order(lines=[replace(line(), refund="退款成功")]), order("1002", lines=[replace(line(), refund="退款成功")])]
+    refunded = [
+        order(lines=[replace(line(), refund="退款成功")]),
+        order("1002", lines=[replace(line(), refund="退款成功")]),
+    ]
     assert run(inv, refunded, [row()]).orders_cancelled == 1
     assert (inv.po("1001")["status"], inv.po("1002")) == (CANCELLED_PO, None)
     assert run(inv, refunded, [row()]).orders_cancelled == 0

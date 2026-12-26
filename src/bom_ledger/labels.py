@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
+
 @dataclass(frozen=True)
 class Layout:
     height: int
@@ -104,11 +105,21 @@ def render(labels: list[Label], small: bool = False) -> Image.Image:
             x0, x1 = layout.text_left, WIDTH - 8
             font = _fit_box(draw, label.name, layout.name_size, x1 - x0, layout.height * 3 // 4)
             left, up, right, bottom = draw.textbbox((0, 0), label.name, font=font)
-            draw.text(((x0 + x1 - (right - left)) / 2 - left, top + layout.height / 2 - (up + bottom) / 2), label.name, font=font, fill=0)
+            draw.text(
+                ((x0 + x1 - (right - left)) / 2 - left, top + layout.height / 2 - (up + bottom) / 2),
+                label.name,
+                font=font,
+                fill=0,
+            )
             continue
         text_width = WIDTH - layout.text_left - 4
         name_font = _fit(draw, label.name, layout.name_size, text_width)
         draw.text((layout.text_left, top + layout.height * 0.2), label.name, font=name_font, fill=0)
         if label.note:
-            draw.text((layout.text_left, top + layout.height * 0.6), label.note, font=_fit(draw, label.note, layout.note_size, text_width), fill=0)
+            draw.text(
+                (layout.text_left, top + layout.height * 0.6),
+                label.note,
+                font=_fit(draw, label.note, layout.note_size, text_width),
+                fill=0,
+            )
     return image

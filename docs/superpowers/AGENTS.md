@@ -86,6 +86,7 @@
 | 用真实数据重建开发实例 | [PR7 plan](plans/2026-12-24-taobao-orders.md) 附录 A.2 |
 | 用真实订单在空实例上比较几种导入 | [PR8 plan](plans/2026-12-25-ci-and-in-transit.md) 附录 A.1 |
 | 下载立创商城的对账单 | [PR4 plan](plans/2026-12-21-lcsc-order-fields.md) 附录 A.3 |
+| 整仓格式化后核对代码没有改变、`.git-blame-ignore-revs` 的哈希有效 | [PR9 plan](plans/2026-12-26-ruff-format.md) 附录 A |
 | 移动或改名文档、改标题后核对引用与链接 | [PR6 plan](plans/2026-12-23-docs-split.md) §4 |
 
 ## 检查

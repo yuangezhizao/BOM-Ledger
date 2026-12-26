@@ -5,8 +5,8 @@ import pytest
 
 from bom_ledger.inventree_client import InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, read_order_file, read_order_files
-from tests.conftest import ORDER_HEADER, fee_row, order_row
 from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PO_MODEL, sync_orders
+from tests.conftest import ORDER_HEADER, fee_row, order_row
 
 pytestmark = pytest.mark.integration
 
@@ -21,7 +21,9 @@ def test_orders_import_is_idempotent(client, basics, order_file):
     processing = client.find_one("order/po/", "supplier_reference", "SO-T2", supplier=basics.lcsc)
     assert shipped["status"] == 30
     assert sum(float(i["quantity"]) for i in client.list("stock/", purchase_order=shipped["pk"])) == 300
-    states = {s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")}
+    states = {
+        s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")
+    }
     assert processing["status"] == 20
     assert processing["status_custom_key"] == states["立创商城处理中"]
     part = client.find_one("part/", "IPN", "C88000000001", IPN="C88000000001")
@@ -35,8 +37,30 @@ def test_orders_follow_signing_and_ignore_stale_exports(client, basics, make_ord
     run = uuid.uuid4().int % 10**9
     signed_no, shipped_no = f"SO-U{run}-1", f"SO-U{run}-2"
     c1, c2 = f"C97{run:09d}1", f"C97{run:09d}2"
-    signed = (signed_no, "已发货", c1, "FOJAN(富捷)", "贴片电阻", "10kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1002TS", "0603", 50, 0.008)
-    shipped = (shipped_no, "已发货", c2, "HRE(芯声)", "贴片电容(MLCC)", "10uF ±10% 25V 编带", "CGA0603X5R106K250JT", "0603", 20, 0.05)
+    signed = (
+        signed_no,
+        "已发货",
+        c1,
+        "FOJAN(富捷)",
+        "贴片电阻",
+        "10kΩ ±1% 100mW 厚膜电阻 编带",
+        "FRC0603F1002TS",
+        "0603",
+        50,
+        0.008,
+    )
+    shipped = (
+        shipped_no,
+        "已发货",
+        c2,
+        "HRE(芯声)",
+        "贴片电容(MLCC)",
+        "10uF ±10% 25V 编带",
+        "CGA0603X5R106K250JT",
+        "0603",
+        20,
+        0.05,
+    )
     old = make_order_file("old.xlsx", signed, (*shipped, None))
     new = make_order_file("new.xlsx", signed, (*shipped, "2026/12/11 15:00"))
 
@@ -48,7 +72,9 @@ def test_orders_follow_signing_and_ignore_stale_exports(client, basics, make_ord
 
     first = sync_orders(client, basics, read_order_file(old))
     assert (first.parts_created, first.orders_created, first.orders_received, first.states_updated) == (2, 2, 1, 1)
-    in_transit = {s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")}[IN_TRANSIT]
+    in_transit = {
+        s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")
+    }[IN_TRANSIT]
     assert po(signed_no)["status"] == 30
     assert stock(po(signed_no)) == [(50, basics.inbox)]
     assert (po(shipped_no)["status"], po(shipped_no)["status_custom_key"]) == (20, in_transit)
@@ -75,7 +101,19 @@ def test_refund_in_transit_receives_only_what_was_shipped(client, basics, make_o
     order_no, c1, c2 = f"SO-U{run}-R", f"C95{run:09d}1", f"C95{run:09d}2"
 
     def row(c_code, quantity, received=None):
-        return (order_no, "已发货", c_code, "HRE(芯声)", "贴片电容(MLCC)", "10uF ±10% 25V 编带", "CGA0603X5R106K250JT", "0603", quantity, 0.0512, received)
+        return (
+            order_no,
+            "已发货",
+            c_code,
+            "HRE(芯声)",
+            "贴片电容(MLCC)",
+            "10uF ±10% 25V 编带",
+            "CGA0603X5R106K250JT",
+            "0603",
+            quantity,
+            0.0512,
+            received,
+        )
 
     old = make_order_file("old.xlsx", row(c1, 100), row(c2, 5))
     new = make_order_file("new.xlsx", row(c1, 17, "2026/12/11 15:00"))
@@ -86,7 +124,9 @@ def test_refund_in_transit_receives_only_what_was_shipped(client, basics, make_o
     assert (result.orders_changed, result.orders_received) == (1, 1)
     po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
     assert po["status"] == 30
-    assert [(float(li["quantity"]), float(li["received"])) for li in client.list("order/po-line/", order=po["pk"])] == [(17, 17)]
+    assert [(float(li["quantity"]), float(li["received"])) for li in client.list("order/po-line/", order=po["pk"])] == [
+        (17, 17)
+    ]
     assert [float(i["quantity"]) for i in client.list("stock/", purchase_order=po["pk"])] == [17]
 
 
@@ -103,8 +143,13 @@ def test_refund_after_the_rest_was_received_by_hand_completes_the_order(client, 
     assert sync_orders(client, basics, read_order_files([old])).orders_changed == 0
     po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
     first = min(client.list("order/po-line/", order=po["pk"]), key=lambda li: li["pk"])
-    client.post(f"order/po/{po['pk']}/receive/", {"location": basics.inbox, "items": [
-        {"line_item": first["pk"], "quantity": "10", "location": basics.inbox, "batch_code": ""}]})
+    client.post(
+        f"order/po/{po['pk']}/receive/",
+        {
+            "location": basics.inbox,
+            "items": [{"line_item": first["pk"], "quantity": "10", "location": basics.inbox, "batch_code": ""}],
+        },
+    )
     new = make_order_file("new.xlsx", row(c1, "2026/12/11 15:00"))
     result = sync_orders(client, basics, read_order_files([new]))
     assert (result.orders_changed, result.orders_received) == (1, 0)
@@ -128,8 +173,13 @@ def test_goods_received_by_hand_stop_the_import_when_they_do_not_match(client, b
     for order_no, quantity in ((over, "11"), (cancelled, "3")):
         pks[order_no] = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)["pk"]
         first = min(client.list("order/po-line/", order=pks[order_no]), key=lambda li: li["pk"])
-        client.post(f"order/po/{pks[order_no]}/receive/", {"location": basics.inbox, "items": [
-            {"line_item": first["pk"], "quantity": quantity, "location": basics.inbox, "batch_code": ""}]})
+        client.post(
+            f"order/po/{pks[order_no]}/receive/",
+            {
+                "location": basics.inbox,
+                "items": [{"line_item": first["pk"], "quantity": quantity, "location": basics.inbox, "batch_code": ""}],
+            },
+        )
     signed = row(over, "已发货", "2026/12/11 15:00")
     with pytest.raises(InvenTreeError, match=f"订单 {over} .*超过订购数量"):
         import_rows("signed.xlsx", signed, signed)
@@ -144,8 +194,13 @@ def test_rows_with_the_same_part_stay_separate_lines_with_their_own_prices(clien
     """InvenTree 默认把同一零件的商品行合并，单价沿用第一行的。"""
     run = uuid.uuid4().int % 10**9
     order_no = f"SO-U{run}-S"
-    path = make_order_file("same.xlsx", *[(order_no, "已发货", f"C94{run:09d}1", "B", "贴片电阻", "N", "M", "0603", quantity, price, None)
-                                          for quantity, price in ((10, 0.1), (20, 0.05))])
+    path = make_order_file(
+        "same.xlsx",
+        *[
+            (order_no, "已发货", f"C94{run:09d}1", "B", "贴片电阻", "N", "M", "0603", quantity, price, None)
+            for quantity, price in ((10, 0.1), (20, 0.05))
+        ],
+    )
     sync_orders(client, basics, read_order_files([path]))
     po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
     lines = client.list("order/po-line/", order=po["pk"])
@@ -175,7 +230,9 @@ def test_custom_states_follow_the_lcsc_status_and_cancellation(client, basics, m
         return client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
 
     def state(label):
-        return {s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")}[label]
+        return {
+            s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")
+        }[label]
 
     first = sync("立创商城处理中")
     assert (first.orders_created, first.states_updated) == (1, 1)
@@ -198,8 +255,22 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
         ws = wb.active
         ws.append([None, "￥1"])
         ws.append(ORDER_HEADER)
-        ws.append(order_row(order_no, "已发货" if extra else "立创商城处理中", c_code, "FOJAN(富捷)", "贴片电阻",
-                            "10kΩ ±1% 100mW 厚膜电阻 编带", "FRC0603F1002TS", "0603", 50, 0.008, received, **extra))
+        ws.append(
+            order_row(
+                order_no,
+                "已发货" if extra else "立创商城处理中",
+                c_code,
+                "FOJAN(富捷)",
+                "贴片电阻",
+                "10kΩ ±1% 100mW 厚膜电阻 编带",
+                "FRC0603F1002TS",
+                "0603",
+                50,
+                0.008,
+                received,
+                **extra,
+            )
+        )
         if freight:
             ws.append(fee_row(freight))
         wb.save(tmp_path / name)
@@ -209,11 +280,18 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
         return client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
 
     def extras():
-        return [(e["reference"], e["description"], float(e["price"])) for e in client.list("order/po-extra-line/", order=po()["pk"])]
+        return [
+            (e["reference"], e["description"], float(e["price"]))
+            for e in client.list("order/po-extra-line/", order=po()["pk"])
+        ]
 
     def params():
         names = {t["pk"]: t["name"] for t in client.list("parameter/template/", model_type=PO_MODEL)}
-        return {names[p["template"]]: p["data"] for p in client.list("parameter/", model_type=PO_MODEL) if p["model_id"] == po()["pk"]}
+        return {
+            names[p["template"]]: p["data"]
+            for p in client.list("parameter/", model_type=PO_MODEL)
+            if p["model_id"] == po()["pk"]
+        }
 
     first = sync_orders(client, basics, export("placed.xlsx"))
     assert (first.orders_created, first.freight_written) == (1, 1)
@@ -225,7 +303,11 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
     supplier_part = client.find_one("company/part/", "SKU", c_code, supplier=basics.lcsc)
     assert supplier_part["manufacturer_part"] == mp["pk"]
     assert not supplier_part["description"]
-    package = {p["template_detail"]["name"]: p["data"] for p in client.list("parameter/", model_type="part.part") if p["model_id"] == part["pk"]}
+    package = {
+        p["template_detail"]["name"]: p["data"]
+        for p in client.list("parameter/", model_type="part.part")
+        if p["model_id"] == part["pk"]
+    }
     assert package == {"封装": "0603"}
 
     shipped = sync_orders(client, basics, export("shipped.xlsx", 快递单号=tracking, 发货日期="2026/09/05 10:00"))
@@ -235,12 +317,21 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
     again = sync_orders(client, basics, export("shipped-again.xlsx", 快递单号=tracking, 发货日期="2026/09/05 10:00"))
     assert (again.freight_written, again.parameters_written) == (0, 0)
 
-    signed = sync_orders(client, basics, export("signed.xlsx", "2026/09/07 09:00", freight=0, 快递单号=tracking, 发货日期="2026/09/05 10:00"))
+    signed = sync_orders(
+        client,
+        basics,
+        export("signed.xlsx", "2026/09/07 09:00", freight=0, 快递单号=tracking, 发货日期="2026/09/05 10:00"),
+    )
     assert (signed.orders_received, signed.freight_written) == (1, 1)
     assert extras() == []
     assert po()["status"] == 30
     assert {i["batch"] for i in client.list("stock/", purchase_order=po()["pk"])} == {order_no}
-    assert params() == {"下单时间": "2026/09/04 23:39", "发货日期": "2026/09/05 10:00", "快递单号": tracking, "签收日期": "2026/09/07 09:00"}
+    assert params() == {
+        "下单时间": "2026/09/04 23:39",
+        "发货日期": "2026/09/05 10:00",
+        "快递单号": tracking,
+        "签收日期": "2026/09/07 09:00",
+    }
 
     late = sync_orders(client, basics, export("late.xlsx", "2026/09/07 09:00", 快递单号=tracking, 发票号="2695"))
     assert (late.freight_written, late.parameters_written) == (0, 1)

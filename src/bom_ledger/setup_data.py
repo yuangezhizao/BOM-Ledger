@@ -79,7 +79,9 @@ def ensure_drawers(client: Client, cabinet_root: int) -> tuple[int, int, int]:
     # 先检查完重名再写入，报错时不留下写了一半的抽屉
     for name, locs in found.items():
         if len(locs) > 1:
-            raise InvenTreeError(f"InvenTree 中有 {len(locs)} 个名为 {name} 的库位：{'、'.join(loc.get('pathstring', name) for loc in locs)}；删掉多余的再运行")
+            raise InvenTreeError(
+                f"InvenTree 中有 {len(locs)} 个名为 {name} 的库位：{'、'.join(loc.get('pathstring', name) for loc in locs)}；删掉多余的再运行"
+            )
     created = moved = 0
     for cabinet, name, description in specs:
         locs = found.get(name, [])
@@ -96,7 +98,9 @@ def ensure_plugin(client: Client) -> bool:
     """启用条码插件，返回本次是否启用；插件文件不在实例中时报错。"""
     plugin = next((p for p in client.list("plugins/") if p.get("key") == PLUGIN_SLUG), None)
     if plugin is None:
-        raise InvenTreeError(f"InvenTree 中没有条码插件 {PLUGIN_SLUG}；先在实例所在的机器上运行 bash scripts/inventree-plugin.sh <实例目录>")
+        raise InvenTreeError(
+            f"InvenTree 中没有条码插件 {PLUGIN_SLUG}；先在实例所在的机器上运行 bash scripts/inventree-plugin.sh <实例目录>"
+        )
     if plugin.get("active"):
         return False
     client.patch(f"plugins/{PLUGIN_SLUG}/activate/", {"active": True})

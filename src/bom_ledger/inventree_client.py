@@ -1,8 +1,9 @@
 import requests
 from inventree.api import InvenTreeAPI
 
-
-FORBIDDEN_HINT = "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
+FORBIDDEN_HINT = (
+    "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
+)
 
 
 class InvenTreeError(RuntimeError):
@@ -20,7 +21,7 @@ class Client:
         # 官方库建连失败时抛出的异常类型各不相同（拒绝连接、认证失败、超时、地址格式），且端口不通也报认证失败。
         try:
             return cls(InvenTreeAPI(host, token=token, timeout=120))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             raise InvenTreeError(f"连接 InvenTree {host} 失败（{exc}）；检查地址、端口、防火墙与 API 令牌") from None
 
     def _call(self, method: str, *args, **kwargs):
@@ -82,5 +83,10 @@ class Client:
         if value is None:
             return None
         return next(
-            (item for item in self.list(path, **params) if item.get(field) is not None and str(item[field]) == str(value)), None
+            (
+                item
+                for item in self.list(path, **params)
+                if item.get(field) is not None and str(item[field]) == str(value)
+            ),
+            None,
         )

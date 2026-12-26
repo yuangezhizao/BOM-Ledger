@@ -4,7 +4,7 @@
 
 ## 触发与并发
 
-- **`bom-ledger-ci.yml`**：指向 `dev` 的 PR、`dev` 上不只改 `.md` 的推送、每月 1 日北京时间 08:00 与手动触发。`schedule` 只跑 `test`，`shellcheck`、`doc-check` 与 `publish-image` 跳过。
+- **`bom-ledger-ci.yml`**：指向 `dev` 的 PR、`dev` 上不只改 `.md` 的推送、每月 1 日北京时间 08:00 与手动触发。`schedule` 只跑 `test`，`shellcheck`、`ruff`、`doc-check` 与 `publish-image` 跳过。
 - **并发**：`pull_request`、`schedule` 各自成组，`dev` 上的推送与手动触发共用一组（它们都会更新 `:dev`）。只有 `pull_request` 取消同组正在运行的 run；其余不取消正在运行的 run，以免 `publish-image` 在推送之后、签名之前被打断。同组只保留一个等待中的 run（GitHub 默认的 `queue: single`），再有新 run 会替换并取消它；`:dev` 因此没有前移时，在 `dev` 上手动触发一次即可（spec Q12）。同一 PR 的新推送会取消正在运行的 CI，只改文档的修订尽量攒到一起推送。
 - **定时运行被停用**：公开仓库 60 天没有活动时，GitHub 会停用定时 workflow；在 Actions 页或用 `gh workflow enable` 启用。
 - **外部输入**：`run:` 中的分支名等经 `env` 传入，不直接展开 `${{ }}`；`actions/checkout` 一律 `persist-credentials: false`。
@@ -31,6 +31,7 @@
 ## 其他 job 与 workflow
 
 - **`🐚 ShellCheck`**：对 `git ls-files '*.sh'` 的全部脚本执行 `shellcheck -x -P SCRIPTDIR`，要求 0 条（含 style 级）；仓库中的脚本都由本仓维护，不排除目录。
+- **`🎨 Python 格式与 Lint`**（`ruff`）：运行 `ruff check` 与 `ruff format --check`，配置与版本都在 `pyproject.toml`。只检查、不改文件；不通过时在本机运行根 [`AGENTS.md`](../AGENTS.md)「开发与测试」中的命令后再推送。与 ShellCheck、文档检查一样不影响 `publish-image`（[spec](../docs/superpowers/specs/2026-12-26-ruff-format-design.md) Q4、Q7）。
 - **`📝 文档检查`**（`doc-check`）：只稀疏检出 `docs`、`tests`，装 `python3-markdown-it` 后运行 `tests/tools/docs/check-headings.py`（默认的 spec 与 plan，另对 `docs/*.md` 与 `tests/README.md` 运行一次）与 `check-samples.sh`，每次完整运行（用法见 [`docs/superpowers/AGENTS.md`](../docs/superpowers/AGENTS.md)「检查」）。`compare-tokens.py` 要人逐条确认结果，不在 CI 中运行。
 - **`📏 检查根 AGENTS.md 的体积`**（`agents-md-size.yml`）：`dev` 的推送与指向 `dev` 的 PR 中改了根 [`AGENTS.md`](../AGENTS.md) 时触发，超过 8,192 字节时失败。它单独成 workflow，因为主 workflow 的 `paths-ignore: '**.md'` 会让只改 `AGENTS.md` 的 `dev` 推送不触发。超限时先按 lvgl 仓的[放置原则](https://github.com/yuangezhizao/luckfox_pico_lvgl_example/blob/11497f3d57d1e74eeade30a07e79a19c0f7f2369/docs/superpowers/specs/2026-11-01-lvgl-example-agents-md-slim-design.md) §3.1 把内容移到子目录说明或代码注释。
 - **`🐳 构建 .cursor/Dockerfile（不推送）`**（`cloud-env-image.yml`）：改了 `.cursor/Dockerfile` 或本 workflow 的 PR 与 `dev` 推送、每月 1 日（无缓存）与手动触发时，`docker build --check` 后构建一次、不推送，核对默认用户、`python3 -m venv`、markdown-it-py、Docker、Compose、ShellCheck、Tailscale 与 `sudo -n`。它只证明 Dockerfile 能构建，平台的 `install`、`start` 与快照仍要用草稿 Build 验证（[`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」）。apt 报某个包 `404  Not Found` 多是 Ubuntu 镜像同步中的瞬时不一致，Dockerfile 没改时先重跑（2026-12-16 遇到过一次，重跑即通过）。

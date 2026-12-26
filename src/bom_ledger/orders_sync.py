@@ -60,7 +60,9 @@ class OrderSyncResult:
     """商品行有改动的在途采购单。"""
 
 
-def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], result: OrderSyncResult) -> dict[str, int]:
+def ensure_lcsc_parts(
+    client: Client, basics: Basics, lines: list[OrderLine], result: OrderSyncResult
+) -> dict[str, int]:
     """返回 C 编号到 SupplierPart pk 的映射；新建时 Part 的 IPN 与 SupplierPart 的 SKU 都是 C 编号。
 
     已建的判断以 SupplierPart 的 SKU 为准：IPN 可以在 InvenTree 中修改，按 IPN 判断会重复建零件（PR1 spec Q6）。
@@ -78,37 +80,50 @@ def ensure_lcsc_parts(client: Client, basics: Basics, lines: list[OrderLine], re
         if created:
             parts[line.c_code] = create_part(client, basics, categories, package_template, line)
             result.parts_created += 1
-        supplier_parts[line.c_code] = client.post("company/part/", {
-            "part": parts[line.c_code],
-            "supplier": basics.lcsc,
-            "SKU": line.c_code,
-            "link": f"https://so.szlcsc.com/global.html?k={line.c_code}",
-            "pack_quantity": "1",
-            "manufacturer_part": ensure_manufacturer_part(client, manufacturers, parts[line.c_code], line, created),
-        })["pk"]
+        supplier_parts[line.c_code] = client.post(
+            "company/part/",
+            {
+                "part": parts[line.c_code],
+                "supplier": basics.lcsc,
+                "SKU": line.c_code,
+                "link": f"https://so.szlcsc.com/global.html?k={line.c_code}",
+                "pack_quantity": "1",
+                "manufacturer_part": ensure_manufacturer_part(client, manufacturers, parts[line.c_code], line, created),
+            },
+        )["pk"]
     return supplier_parts
 
 
-def create_part(client: Client, basics: Basics, categories: dict[str, int], package_template: int, line: PartInfo) -> int:
+def create_part(
+    client: Client, basics: Basics, categories: dict[str, int], package_template: int, line: PartInfo
+) -> int:
     """按编号、型号、名称、品牌、封装与分类新建零件，返回 pk；categories 是分类名到 pk 的缓存。"""
     category = line.category[:100].strip() or "未分类"
     if category not in categories:
         categories[category] = ensure_category(client, category, basics.component_root)
-    part = client.post("part/", {
-        "name": (line.model or line.c_code)[:100],
-        "IPN": line.c_code,
-        "description": line.name[:250],
-        "keywords": f"{line.brand} {line.package}"[:250],
-        "category": categories[category],
-        "component": True,
-        "purchaseable": True,
-    })["pk"]
+    part = client.post(
+        "part/",
+        {
+            "name": (line.model or line.c_code)[:100],
+            "IPN": line.c_code,
+            "description": line.name[:250],
+            "keywords": f"{line.brand} {line.package}"[:250],
+            "category": categories[category],
+            "component": True,
+            "purchaseable": True,
+        },
+    )["pk"]
     if line.package:
-        client.post("parameter/", {"template": package_template, "model_type": PART_MODEL, "model_id": part, "data": line.package[:500]})
+        client.post(
+            "parameter/",
+            {"template": package_template, "model_type": PART_MODEL, "model_id": part, "data": line.package[:500]},
+        )
     return part
 
 
-def ensure_manufacturer_part(client: Client, manufacturers: dict[str, int], part: int, line: PartInfo, created: bool) -> int | None:
+def ensure_manufacturer_part(
+    client: Client, manufacturers: dict[str, int], part: int, line: PartInfo, created: bool
+) -> int | None:
     """品牌为制造商、商品型号为 MPN 的制造商零件（spec 2026-12-21 Q2）；品牌或型号为空时不建。
 
     制造商按名称照导出原文查找，同一品牌的不同写法不归一。新建的零件不必查找已有的制造商零件。
@@ -117,12 +132,16 @@ def ensure_manufacturer_part(client: Client, manufacturers: dict[str, int], part
     if not brand or not mpn:
         return None
     if brand not in manufacturers:
-        manufacturers[brand] = client.post("company/", {"name": brand, "is_manufacturer": True, "is_supplier": False, "currency": "CNY"})["pk"]
+        manufacturers[brand] = client.post(
+            "company/", {"name": brand, "is_manufacturer": True, "is_supplier": False, "currency": "CNY"}
+        )["pk"]
     if not created:
         for mp in client.list("company/part/manufacturer/", part=part):
             if mp["manufacturer"] == manufacturers[brand] and mp["MPN"] == mpn:
                 return mp["pk"]
-    return client.post("company/part/manufacturer/", {"part": part, "manufacturer": manufacturers[brand], "MPN": mpn})["pk"]
+    return client.post("company/part/manufacturer/", {"part": part, "manufacturer": manufacturers[brand], "MPN": mpn})[
+        "pk"
+    ]
 
 
 def ensure_templates(client: Client, model_type: str, names: list[str]) -> dict[str, int]:
@@ -149,18 +168,31 @@ def sync_freight(client: Client, po_pk: int, line: Freight, new: bool = False) -
 
     只对待下单与已下单的采购单调用；收货后采购单被锁定，不能再改（spec 2026-12-21 §2.8.1）。返回是否写入。
     """
-    extras = [] if new else [e for e in client.list("order/po-extra-line/", order=po_pk) if e.get("reference") == FREIGHT_REFERENCE]
+    extras = (
+        []
+        if new
+        else [e for e in client.list("order/po-extra-line/", order=po_pk) if e.get("reference") == FREIGHT_REFERENCE]
+    )
     if not line.freight:
         for extra in extras:
             client.delete(f"order/po-extra-line/{extra['pk']}/")
         return bool(extras)
-    data = {"reference": FREIGHT_REFERENCE, "description": freight_description(line), "quantity": "1",
-            "price": str(line.freight), "price_currency": "CNY"}
+    data = {
+        "reference": FREIGHT_REFERENCE,
+        "description": freight_description(line),
+        "quantity": "1",
+        "price": str(line.freight),
+        "price_currency": "CNY",
+    }
     if not extras:
         client.post("order/po-extra-line/", {"order": po_pk, **data})
         return True
     extra = extras[0]
-    if (extra.get("description"), Decimal(str(extra["price"])), Decimal(str(extra["quantity"]))) == (data["description"], line.freight, 1):
+    if (extra.get("description"), Decimal(str(extra["price"])), Decimal(str(extra["quantity"]))) == (
+        data["description"],
+        line.freight,
+        1,
+    ):
         return False
     client.patch(f"order/po-extra-line/{extra['pk']}/", data)
     return True
@@ -173,13 +205,20 @@ def add_lines(client: Client, lines: list[dict]) -> None:
 
 
 def _line_key(row: dict) -> tuple:
-    return row["part"], Decimal(str(row["quantity"])), Decimal(str(row["purchase_price"] or 0)), row["purchase_price_currency"]
+    return (
+        row["part"],
+        Decimal(str(row["quantity"])),
+        Decimal(str(row["purchase_price"] or 0)),
+        row["purchase_price_currency"],
+    )
 
 
 def _check_received(rows: list[dict], po_pk: int, order_no: str) -> None:
     """手工多收时报错：多收的可能属于内容相同的另一行，照常收货会多入库。"""
     if any(Decimal(str(row["received"])) > Decimal(str(row["quantity"])) for row in rows):
-        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）中有商品的已收数量超过订购数量；请在 InvenTree 中核对后手工处理")
+        raise InvenTreeError(
+            f"订单 {order_no} 的采购单（pk {po_pk}）中有商品的已收数量超过订购数量；请在 InvenTree 中核对后手工处理"
+        )
 
 
 def sync_lines(client: Client, po_pk: int, order_no: str, wanted: list[dict]) -> bool:
@@ -198,7 +237,9 @@ def sync_lines(client: Client, po_pk: int, order_no: str, wanted: list[dict]) ->
         else:
             missing.remove(same)
     if any(Decimal(str(row["received"])) for row in extra):
-        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，其中的商品与本次导出不同；请在 InvenTree 中核对后手工处理")
+        raise InvenTreeError(
+            f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，其中的商品与本次导出不同；请在 InvenTree 中核对后手工处理"
+        )
     add_lines(client, missing)
     for row in extra:
         client.delete(f"order/po-line/{row['pk']}/")
@@ -208,12 +249,21 @@ def sync_lines(client: Client, po_pk: int, order_no: str, wanted: list[dict]) ->
 def cancel_order(client: Client, po_pk: int, order_no: str) -> None:
     """取消在途的采购单；手工收过货时报错，InvenTree 取消时不会撤回已收的库存。"""
     if any(row["received"] for row in client.list("order/po-line/", order=po_pk)):
-        raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，不能自动取消；请在 InvenTree 中核对库存后手工处理")
+        raise InvenTreeError(
+            f"订单 {order_no} 的采购单（pk {po_pk}）已收过货，不能自动取消；请在 InvenTree 中核对库存后手工处理"
+        )
     client.post(f"order/po/{po_pk}/cancel/", {})
 
 
-def sync_order_parameters(client: Client, templates: dict[str, int], existing: dict[tuple[int, int], dict],
-                          po_pk: int, line, update: bool, fields: dict[str, str] = ORDER_PARAMETERS) -> int:
+def sync_order_parameters(
+    client: Client,
+    templates: dict[str, int],
+    existing: dict[tuple[int, int], dict],
+    po_pk: int,
+    line,
+    update: bool,
+    fields: dict[str, str] = ORDER_PARAMETERS,
+) -> int:
     """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
     written = 0
     for name, field in fields.items():
@@ -222,7 +272,9 @@ def sync_order_parameters(client: Client, templates: dict[str, int], existing: d
             continue
         current = existing.get((po_pk, templates[name]))
         if current is None:
-            client.post("parameter/", {"template": templates[name], "model_type": PO_MODEL, "model_id": po_pk, "data": value})
+            client.post(
+                "parameter/", {"template": templates[name], "model_type": PO_MODEL, "model_id": po_pk, "data": value}
+            )
         elif update and current["data"] != value:
             client.patch(f"parameter/{current['pk']}/", {"data": value})
         else:
@@ -246,21 +298,39 @@ def ensure_states(client: Client, labels: set[str]) -> dict[str, int]:
 
     键从 1000 以上开始，避开内置状态。
     """
-    states = {s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")}
+    states = {
+        s["label"]: s["key"] for s in client.list("generic/status/custom/", reference_status="PurchaseOrderStatus")
+    }
     missing = sorted(labels - states.keys())
     if missing:
         model = client.get("contenttype/model/purchaseorder/")["pk"]
         key = max([1000, *states.values()])
         for label in missing:
             key += 1
-            client.post("generic/status/custom/", {"reference_status": "PurchaseOrderStatus", "logical_key": PLACED, "key": key,
-                                                   "name": f"LCSC_{key}", "label": label, "color": "info", "model": model})
+            client.post(
+                "generic/status/custom/",
+                {
+                    "reference_status": "PurchaseOrderStatus",
+                    "logical_key": PLACED,
+                    "key": key,
+                    "name": f"LCSC_{key}",
+                    "label": label,
+                    "color": "info",
+                    "model": model,
+                },
+            )
             states[label] = key
     return states
 
 
-def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = "", locations: dict[int, int] | None = None,
-                        wanted: list[dict] | None = None) -> bool:
+def receive_outstanding(
+    client: Client,
+    po_pk: int,
+    location: int,
+    batch: str = "",
+    locations: dict[int, int] | None = None,
+    wanted: list[dict] | None = None,
+) -> bool:
     """收齐采购单的未收数量并完成它，返回是否收了货；batch 为库存项的批号，立创与淘宝都用订单编号（spec 2026-12-21 Q3）。
 
     locations 按供应商零件指定收货的库位，没有列出的收到 location。
@@ -268,14 +338,22 @@ def receive_outstanding(client: Client, po_pk: int, location: int, batch: str = 
     """
     rows = client.list("order/po-line/", order=po_pk)
     if wanted is not None and Counter(map(_line_key, rows)) != Counter(map(_line_key, wanted)):
-        raise InvenTreeError(f"订单 {batch} 的采购单（pk {po_pk}）的商品行与本次导出不同，可能有另一个导入正在运行，没有收货；等它结束后重新导入")
+        raise InvenTreeError(
+            f"订单 {batch} 的采购单（pk {po_pk}）的商品行与本次导出不同，可能有另一个导入正在运行，没有收货；等它结束后重新导入"
+        )
     _check_received(rows, po_pk, batch)
     items = []
     for li in rows:
         outstanding = Decimal(str(li["quantity"])) - Decimal(str(li["received"]))
         if outstanding > 0:
-            items.append({"line_item": li["pk"], "quantity": str(outstanding),
-                          "location": (locations or {}).get(li.get("part"), location), "batch_code": batch})
+            items.append(
+                {
+                    "line_item": li["pk"],
+                    "quantity": str(outstanding),
+                    "location": (locations or {}).get(li.get("part"), location),
+                    "batch_code": batch,
+                }
+            )
     if items:
         client.post(f"order/po/{po_pk}/receive/", {"location": location, "items": items})
     else:
@@ -301,15 +379,25 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
     for order_no in by_order:
         po = existing.get(order_no)
         if po is not None and po["status"] == PENDING:
-            raise InvenTreeError(f"订单 {order_no} 的采购单（pk {po['pk']}）停在待下单状态，可能是上次导入中断；请在 InvenTree 里删除该采购单后重新导入")
+            raise InvenTreeError(
+                f"订单 {order_no} 的采购单（pk {po['pk']}）停在待下单状态，可能是上次导入中断；请在 InvenTree 里删除该采购单后重新导入"
+            )
     cancelled = [order_no for order_no, ls in by_order.items() if all(line.status == CANCELLED for line in ls)]
-    active = {order_no: [line for line in ls if line.status != CANCELLED] for order_no, ls in by_order.items() if order_no not in cancelled}
+    active = {
+        order_no: [line for line in ls if line.status != CANCELLED]
+        for order_no, ls in by_order.items()
+        if order_no not in cancelled
+    }
     result = OrderSyncResult(lines=sum(len(ls) for ls in active.values()))
-    updatable = [ls for order_no, ls in active.items() if order_no not in existing or existing[order_no]["status"] == PLACED]
+    updatable = [
+        ls for order_no, ls in active.items() if order_no not in existing or existing[order_no]["status"] == PLACED
+    ]
     supplier_parts = ensure_lcsc_parts(client, basics, [line for ls in updatable for line in ls], result)
     states = ensure_states(client, {s for s in (lcsc_state(ls[0]) for ls in updatable) if s})
     templates = ensure_templates(client, PO_MODEL, list(ORDER_PARAMETERS)) if active else {}
-    parameters = {(p["model_id"], p["template"]): p for p in client.list("parameter/", model_type=PO_MODEL)} if active else {}
+    parameters = (
+        {(p["model_id"], p["template"]): p for p in client.list("parameter/", model_type=PO_MODEL)} if active else {}
+    )
     for order_no in cancelled:
         po = existing.get(order_no)
         if po is not None and po["status"] == PLACED:
@@ -320,23 +408,30 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
         po = existing.get(order_no)
         placed = po is None or po["status"] == PLACED
         if po is None:
-            po = client.post("order/po/", {
-                "supplier": basics.lcsc,
-                "supplier_reference": order_no,
-                # 供应商与订单编号已在 supplier、supplier_reference，描述只写列表中看不到的下单时间（spec 2026-12-21 Q11）。
-                "description": order_lines[0].ordered_at[:250],
-                "order_currency": "CNY",
-                "start_date": order_date(order_lines[0].ordered_at),
-            })
+            po = client.post(
+                "order/po/",
+                {
+                    "supplier": basics.lcsc,
+                    "supplier_reference": order_no,
+                    # 供应商与订单编号已在 supplier、supplier_reference，描述只写列表中看不到的下单时间（spec 2026-12-21 Q11）。
+                    "description": order_lines[0].ordered_at[:250],
+                    "order_currency": "CNY",
+                    "start_date": order_date(order_lines[0].ordered_at),
+                },
+            )
             add_lines(client, _po_lines(po["pk"], supplier_parts, order_lines))
             result.freight_written += sync_freight(client, po["pk"], order_lines[0], new=True)
             client.post(f"order/po/{po['pk']}/issue/", {})
             result.orders_created += 1
         elif placed:
-            result.orders_changed += sync_lines(client, po["pk"], order_no, _po_lines(po["pk"], supplier_parts, order_lines))
+            result.orders_changed += sync_lines(
+                client, po["pk"], order_no, _po_lines(po["pk"], supplier_parts, order_lines)
+            )
             result.freight_written += sync_freight(client, po["pk"], order_lines[0])
         if placed or po["status"] == COMPLETE:
-            result.parameters_written += sync_order_parameters(client, templates, parameters, po["pk"], order_lines[0], update=placed)
+            result.parameters_written += sync_order_parameters(
+                client, templates, parameters, po["pk"], order_lines[0], update=placed
+            )
         if not placed:
             continue
         if state is None:
@@ -350,5 +445,13 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
 
 
 def _po_lines(po_pk: int, supplier_parts: dict[str, int], lines: list[OrderLine]) -> list[dict]:
-    return [{"order": po_pk, "part": supplier_parts[line.c_code], "quantity": str(line.quantity),
-             "purchase_price": str(line.unit_price.quantize(PRICE, ROUND_HALF_EVEN)), "purchase_price_currency": "CNY"} for line in lines]
+    return [
+        {
+            "order": po_pk,
+            "part": supplier_parts[line.c_code],
+            "quantity": str(line.quantity),
+            "purchase_price": str(line.unit_price.quantize(PRICE, ROUND_HALF_EVEN)),
+            "purchase_price_currency": "CNY",
+        }
+        for line in lines
+    ]

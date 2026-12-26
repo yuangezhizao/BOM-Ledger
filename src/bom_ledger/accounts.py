@@ -28,7 +28,13 @@ def ensure_accounts(client: Client, username: str, new_token: bool = False) -> A
         raise ValueError(f"{IMPORTER} 是导入用的账号，不能设为超级管理员；--user 填自己的用户名")
     result = AccountsResult()
     _ensure_user(client, username, {"is_superuser": True, "is_staff": True}, None, result)
-    importer, created = _ensure_user(client, IMPORTER, {"is_superuser": False, "is_staff": True}, _ensure_group(client, IMPORT_GROUP, IMPORT_RULES, result), result)
+    importer, created = _ensure_user(
+        client,
+        IMPORTER,
+        {"is_superuser": False, "is_staff": True},
+        _ensure_group(client, IMPORT_GROUP, IMPORT_RULES, result),
+        result,
+    )
     if created or new_token:
         number = len(client.list("user/tokens/", all_users=True, user=importer)) + 1
         result.token = client.post("user/tokens/", {"name": f"{IMPORTER}-{number}", "user": importer})["token"]
@@ -48,7 +54,9 @@ def _ensure_group(client: Client, name: str, rules: dict[str, tuple[str, ...]], 
     return group["pk"]
 
 
-def _ensure_user(client: Client, username: str, flags: dict[str, bool], group: int | None, result: AccountsResult) -> tuple[int, bool]:
+def _ensure_user(
+    client: Client, username: str, flags: dict[str, bool], group: int | None, result: AccountsResult
+) -> tuple[int, bool]:
     """账号已有的其他组不改。InvenTree 新建账号时不接受 is_staff 与 is_superuser，要另外改。"""
     user = client.find_one("user/", "username", username)
     created = user is None

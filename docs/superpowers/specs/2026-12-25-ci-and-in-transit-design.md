@@ -1,7 +1,7 @@
 # BOM-Ledger — 工程收尾与在途订单修复设计规格
 
 - **日期**：2026-12-25
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q10 均已定；验证见 plan §4，合并前审查见 plan §6
+- **状态**：已合并（PR #8，合并提交 `ee67260`）；Q1–Q10 均已定；验证见 plan §4，合并前审查见 plan §6
 - **分支**：`pi/ci-and-in-transit`，起点 `origin/dev` `e4a2da9`（PR [#7](https://github.com/yuangezhizao/BOM-Ledger/pull/7) 合入），PR [#8](https://github.com/yuangezhizao/BOM-Ledger/pull/8)
 - **范围来源**：
   - PR3 评论 [r4960948718](https://github.com/yuangezhizao/BOM-Ledger/pull/3#discussion_r4960948718)：验签与运行的镜像可能不是同一个。
@@ -40,10 +40,11 @@
 
 ### 2.2 443 端口冲突
 
-占用者很可能是 GitHub runner 自带的 `outbound-proxy`：它在部分 runner 上监听 `127.0.0.2:443`，使 `0.0.0.0:443` 绑定失败（[actions/runner-images#15496](https://github.com/actions/runner-images/issues/15496)，2026-12-26 仍未解决）。
+占用者是 GitHub runner 自带的 `outbound-proxy`：它在部分 runner 上监听 `127.0.0.2:443`，使 `0.0.0.0:443` 绑定失败（[actions/runner-images#15496](https://github.com/actions/runner-images/issues/15496)，2026-12-26 仍未解决）。
 
-- 相符：报错相同；两次失败的 Hosted Compute Agent 版本 `20261111.635` 也在该 issue 的受影响列表中；都发生在代理容器第一次启动时，之前没有别的容器用过 443。
-- 未证实：该 issue 中的报告都是 `ubuntu-26.04`，用 `ss` 确认过的都在 `westus2`；本仓是 `ubuntu-24.04`，两次分别在 `eastus` 与 `centralus`，当时没有打印占用者。
+- 已证实：PR8 合并后 `dev` 的 CI（[run 51935410190](https://github.com/yuangezhizao/BOM-Ledger/actions/runs/51935410190/attempts/1) 的第 1 次运行，`ubuntu-24.04`）在摘要页打印出 `127.0.0.2:443` 由 `outbound-proxy` 占用；实例只绑定 `127.0.0.1:443`，照常启动。
+- PR7 的两次失败与它相符：报错相同；两次失败的 Hosted Compute Agent 版本 `20261111.635` 也在该 issue 的受影响列表中；都发生在代理容器第一次启动时，之前没有别的容器用过 443。
+- 那两次当时没有打印占用者，分别在 `eastus` 与 `centralus`；该 issue 中的报告都是 `ubuntu-26.04`，用 `ss` 确认过的都在 `westus2`。
 - 本机实测：已有进程监听 `127.0.0.2` 的某端口时，绑定 `0.0.0.0` 的同一端口失败，绑定 `127.0.0.1` 成功。
 - CI 只访问 `http://localhost`，不用 443。
 

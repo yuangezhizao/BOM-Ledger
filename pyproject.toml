@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "xlwt==1.3.0"]
+dev = ["pytest==9.2.0", "xlwt==1.3.0", "ruff==0.17.8"]
 
 [project.scripts]
 bom-ledger = "bom_ledger.cli:main"
@@ -29,3 +29,12 @@ packages = ["src/bom_ledger"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: 需要一次性 InvenTree 实例（BOM_LEDGER_TEST_INSTANCE=1）"]
+
+[tool.ruff]
+line-length = 120
+# tests/tools/docs 由各仓共用，另开 PR 统一；ruff 默认也格式化 Markdown 中的 Python 代码块，不改历史文档
+extend-exclude = ["tests/tools/docs", "*.md"]
+
+[tool.ruff.lint]
+# 其余用 ruff 的默认规则集
+extend-select = ["B905"]

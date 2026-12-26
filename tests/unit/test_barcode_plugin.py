@@ -78,24 +78,30 @@ def test_lcsc_bag_gives_order_and_c_code(plugin):
     assert plugin.module.parse_lcsc_bag(f"  {BAG}\n") == ("SO-T1", "C10000000001")
 
 
-@pytest.mark.parametrize("data", [
-    "{pbn:PICK1,pc:C10000000001,qty:1}",  # 没有订单编号
-    "{pbn:PICK1,on:SO-T1,qty:1}",  # 没有 C 编号
-    "{pbn:PICK1,on:,pc:C10000000001}",  # 订单编号为空
-    '{"stocklocation": 5}',  # InvenTree 自带的库位码
-    "pbn:PICK1,on:SO-T1,pc:C10000000001",  # 没有花括号
-    "X000000001",  # 袋子上的一维码（X 加 pdi）
-    "",
-])
+@pytest.mark.parametrize(
+    "data",
+    [
+        "{pbn:PICK1,pc:C10000000001,qty:1}",  # 没有订单编号
+        "{pbn:PICK1,on:SO-T1,qty:1}",  # 没有 C 编号
+        "{pbn:PICK1,on:,pc:C10000000001}",  # 订单编号为空
+        '{"stocklocation": 5}',  # InvenTree 自带的库位码
+        "pbn:PICK1,on:SO-T1,pc:C10000000001",  # 没有花括号
+        "X000000001",  # 袋子上的一维码（X 加 pdi）
+        "",
+    ],
+)
 def test_other_codes_are_not_lcsc_bags(plugin, data):
     assert plugin.module.parse_lcsc_bag(data) is None
 
 
-@pytest.mark.parametrize("data, order", [
-    ("SO-T1-ZH", "SO-T1"),
-    ("SO26000000001-ZH", "SO26000000001"),
-    ("SO-T1-SZ\n", "SO-T1"),
-])
+@pytest.mark.parametrize(
+    "data, order",
+    [
+        ("SO-T1-ZH", "SO-T1"),
+        ("SO26000000001-ZH", "SO26000000001"),
+        ("SO-T1-SZ\n", "SO-T1"),
+    ],
+)
 def test_delivery_note_drops_the_warehouse_suffix(plugin, data, order):
     assert plugin.module.parse_delivery_note(data) == order
 

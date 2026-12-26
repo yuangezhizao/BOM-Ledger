@@ -5,7 +5,20 @@ from bom_ledger.orders_sync import IN_TRANSIT, lcsc_state
 
 
 def line(status, received_at=None):
-    return OrderLine("SO1", status, "2026/11/27 11:11", "C1", "B", "贴片电容(MLCC)", "1uF", "M", "0603", 10, Decimal("0.1"), received_at)
+    return OrderLine(
+        "SO1",
+        status,
+        "2026/11/27 11:11",
+        "C1",
+        "B",
+        "贴片电容(MLCC)",
+        "1uF",
+        "M",
+        "0603",
+        10,
+        Decimal("0.1"),
+        received_at,
+    )
 
 
 def test_lcsc_state():

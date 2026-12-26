@@ -35,7 +35,12 @@ def test_reads_item_rows_and_drops_total_and_fee_rows(order_file):
     assert [line.c_code for line in lines] == ["C88000000001", "C88000000002", "C88000000003", "C88000000004"]
     first = lines[0]
     assert (first.order_no, first.status, first.ordered_at) == ("SO-T1", "已发货", "2026/09/04 23:39")
-    assert (first.brand, first.category, first.model, first.package) == ("FOJAN(富捷)", "贴片电阻", "FRC0603F1001TS", "0603")
+    assert (first.brand, first.category, first.model, first.package) == (
+        "FOJAN(富捷)",
+        "贴片电阻",
+        "FRC0603F1001TS",
+        "0603",
+    )
     assert first.name == "1kΩ ±1% 100mW 厚膜电阻 编带"
     assert first.quantity == 200
     assert first.unit_price == Decimal("0.00818")
@@ -79,12 +84,17 @@ def test_overlapping_exports_are_deduplicated(order_file):
     assert len(read_order_files([order_file, order_file])) == 4
 
 
-@pytest.mark.parametrize(("quantity", "price"), [(None, 0.1), ("十", 0.1), (0, 0.1), (10.5, 0.1), (10, None), (10, "abc"), (10, "NaN"), (10, -0.1)])
+@pytest.mark.parametrize(
+    ("quantity", "price"),
+    [(None, 0.1), ("十", 0.1), (0, 0.1), (10.5, 0.1), (10, None), (10, "abc"), (10, "NaN"), (10, -0.1)],
+)
 def test_bad_quantity_or_price_names_the_file_and_part(make_order_file, quantity, price):
     row = list(_line("已发货"))
     row[8], row[9] = quantity, price
     path = make_order_file("bad-number.xlsx", tuple(row))
-    with pytest.raises(ValueError, match=r"bad-number\.xlsx：商品编号 C88000000009 的订购数量不是正整数或单价不是非负数"):
+    with pytest.raises(
+        ValueError, match=r"bad-number\.xlsx：商品编号 C88000000009 的订购数量不是正整数或单价不是非负数"
+    ):
         read_order_files([path])
 
 
@@ -143,15 +153,22 @@ def test_overlapping_exports_take_the_whole_order_from_the_furthest_along_file(m
 
 
 @pytest.mark.parametrize("fresh_last", [True, False], ids=["fresh-last", "fresh-first"])
-@pytest.mark.parametrize("fresh", [
-    pytest.param([("C1", 17, "已发货")], id="shipped"),
-    pytest.param([("C1", 17, "已发货"), ("C2", 5, CANCELLED)], id="shipped-with-the-cancelled-line"),
-    pytest.param([("C1", 100, CANCELLED), ("C2", 5, CANCELLED)], id="cancelled-as-a-whole"),
-])
+@pytest.mark.parametrize(
+    "fresh",
+    [
+        pytest.param([("C1", 17, "已发货")], id="shipped"),
+        pytest.param([("C1", 17, "已发货"), ("C2", 5, CANCELLED)], id="shipped-with-the-cancelled-line"),
+        pytest.param([("C1", 100, CANCELLED), ("C2", 5, CANCELLED)], id="cancelled-as-a-whole"),
+    ],
+)
 def test_a_partly_cancelled_order_is_not_ahead_of_a_newer_export(make_order_file, fresh, fresh_last):
     """只取消了部分商品的订单仍在进行，进度看没取消的商品。"""
+
     def rows(lines):
-        return [("SO-T9", status, c_code, "B", "C", "N", "M", "0603", quantity, 0.1, None) for c_code, quantity, status in lines]
+        return [
+            ("SO-T9", status, c_code, "B", "C", "N", "M", "0603", quantity, 0.1, None)
+            for c_code, quantity, status in lines
+        ]
 
     stale_path = make_order_file("stale.xlsx", *rows([("C1", 100, "开始打包"), ("C2", 5, CANCELLED)]))
     fresh_path = make_order_file("fresh.xlsx", *rows(fresh))
@@ -187,14 +204,29 @@ def test_new_columns_are_read_as_text(make_order_file):
     row = (*_line("已发货", SIGNED_AT),)
     path = make_order_file("cols.xlsx", row)
     wb = openpyxl.load_workbook(path)
-    values = {"商品单位": "个", "小计金额（人民币含税）": 1, "发货日期": "2026/10/08 15:27", "快递公司": "顺丰微小件",
-              "快递单号": "SF0000000000001", "发票号": "26957000000211217591", "开票时间": "2026/10/20 10:00", "bom标识": "运费已退"}
+    values = {
+        "商品单位": "个",
+        "小计金额（人民币含税）": 1,
+        "发货日期": "2026/10/08 15:27",
+        "快递公司": "顺丰微小件",
+        "快递单号": "SF0000000000001",
+        "发票号": "26957000000211217591",
+        "开票时间": "2026/10/20 10:00",
+        "bom标识": "运费已退",
+    }
     for title, value in values.items():
         wb.active.cell(3, ORDER_HEADER.index(title) + 1, value)
     wb.save(path)
     [line] = read_order_file(path)
-    assert (line.unit, line.subtotal, line.shipped_at, line.courier, line.tracking_no, line.invoiced_at, line.bom_tag) == (
-        "个", "1", "2026/10/08 15:27", "顺丰微小件", "SF0000000000001", "2026/10/20 10:00", "运费已退")
+    assert (
+        line.unit,
+        line.subtotal,
+        line.shipped_at,
+        line.courier,
+        line.tracking_no,
+        line.invoiced_at,
+        line.bom_tag,
+    ) == ("个", "1", "2026/10/08 15:27", "顺丰微小件", "SF0000000000001", "2026/10/20 10:00", "运费已退")
     assert line.invoice_no == "26957000000211217591"
 
 

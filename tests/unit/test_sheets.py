@@ -38,7 +38,9 @@ def test_xls_rows_come_from_the_first_sheet(tmp_path):
     assert sheets.read_rows(path) == [["订单编号", "", 3.0]]
 
 
-@pytest.mark.parametrize(("value", "expected"), [(None, True), ("", True), (" \t", True), (0, False), (0.0, False), ("0", False)])
+@pytest.mark.parametrize(
+    ("value", "expected"), [(None, True), ("", True), (" \t", True), (0, False), (0.0, False), ("0", False)]
+)
 def test_blank(value, expected):
     assert sheets.blank(value) is expected
 
@@ -77,12 +79,16 @@ def _xlsx_with_truncated_sheet(path):
             out.writestr(item, data[: len(data) // 2] if item.filename == "xl/worksheets/sheet1.xml" else data)
 
 
-@pytest.mark.parametrize(("name", "make"), [
-    ("orders.xls", _truncated_xls),
-    ("orders.xlsx", _zip_without_workbook),
-    ("other.xlsx", _ooxml_without_workbook),
-    ("sheet.xlsx", _xlsx_with_truncated_sheet),
-], ids=["truncated-xls", "zip", "ooxml-without-workbook", "truncated-sheet"])
+@pytest.mark.parametrize(
+    ("name", "make"),
+    [
+        ("orders.xls", _truncated_xls),
+        ("orders.xlsx", _zip_without_workbook),
+        ("other.xlsx", _ooxml_without_workbook),
+        ("sheet.xlsx", _xlsx_with_truncated_sheet),
+    ],
+    ids=["truncated-xls", "zip", "ooxml-without-workbook", "truncated-sheet"],
+)
 def test_a_damaged_workbook_names_the_file(tmp_path, name, make):
     path = tmp_path / name
     make(path)

@@ -2,7 +2,18 @@ import json
 
 import pytest
 
-from bom_ledger.labels import HEIGHT, QR_LEFT, QR_TOP, SMALL, WIDTH, Label, ascii_note, location_barcode, qr_matrix, render
+from bom_ledger.labels import (
+    HEIGHT,
+    QR_LEFT,
+    QR_TOP,
+    SMALL,
+    WIDTH,
+    Label,
+    ascii_note,
+    location_barcode,
+    qr_matrix,
+    render,
+)
 
 
 def test_qr_codes_stay_25_modules_up_to_5_digit_keys():
@@ -15,13 +26,16 @@ def test_location_barcode_matches_inventree():
     assert json.loads(location_barcode(12)) == {"stocklocation": 12}
 
 
-@pytest.mark.parametrize("description, note", [
-    ("左列第 1 抽 · 4 cm", "4cm"),
-    ("右列第 9 抽 · 8 cm", "8cm"),
-    ("P29 的余料", ""),
-    ("", ""),
-    (None, ""),
-])
+@pytest.mark.parametrize(
+    "description, note",
+    [
+        ("左列第 1 抽 · 4 cm", "4cm"),
+        ("右列第 9 抽 · 8 cm", "8cm"),
+        ("P29 的余料", ""),
+        ("", ""),
+        (None, ""),
+    ],
+)
 def test_only_ascii_notes_are_printed(description, note):
     assert ascii_note(description) == note
 
