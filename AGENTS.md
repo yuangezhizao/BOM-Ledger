@@ -8,7 +8,7 @@
 
 ## 优先级
 
-- 作者在对话中的当次指令优先于本文件，本文件优先于技能中的流程要求。superpowers 等技能的流程在本仓库只作可选参考，作者已明确同意不必为满足技能流程而停下或补做步骤；spec 与 plan 仍按 [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) 的写法与格式写。
+- 作者在对话中的当次指令优先于本文件，本文件优先于技能中的流程要求。superpowers 等技能的流程只作可选参考，不必为它停下或补做步骤；讨论需求与方案一律用 `grilling`，不用 `brainstorming`；spec 与 plan 仍按 [`docs/superpowers/AGENTS.md`](docs/superpowers/AGENTS.md) 的写法与格式写。
 - 因本文件或技能而停下、请求确认或偏离任务时，说明是哪个文件的哪一句。
 
 ## 项目
