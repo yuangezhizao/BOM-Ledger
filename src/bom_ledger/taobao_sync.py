@@ -5,8 +5,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.orders_sync import (
-    COMPLETE, PACKAGE_PARAMETER, PART_MODEL, PENDING, PLACED, PO_MODEL, create_part, ensure_manufacturer_part, ensure_states, ensure_templates,
-    order_date, receive_outstanding, sync_freight, sync_order_parameters,
+    COMPLETE, PACKAGE_PARAMETER, PART_MODEL, PENDING, PLACED, PO_MODEL, add_lines, create_part, ensure_manufacturer_part, ensure_states,
+    ensure_templates, order_date, receive_outstanding, sync_freight, sync_order_parameters,
 )
 from bom_ledger.setup_data import Basics, ensure_supplier
 from bom_ledger.taobao_map import SKIP, decided, part_details
@@ -284,8 +284,7 @@ def _sync_lines(client: Client, po_pk: int, supplier_parts: dict[tuple[str, str]
             missing.remove(same)
     if any(Decimal(str(row["received"])) for row in extra):
         raise InvenTreeError(f"订单 {entry.order.order_no} 的采购单（pk {po_pk}）已收过货，其中的商品与本次导出不同；请在 InvenTree 中核对后手工处理")
-    for line in missing:
-        client.post("order/po-line/", line)
+    add_lines(client, missing)
     for row in extra:
         client.delete(f"order/po-line/{row['pk']}/")
     return bool(missing or extra)
@@ -296,8 +295,7 @@ def _create_order(client: Client, supplier: int, supplier_parts: dict[tuple[str,
     po = client.post("order/po/", {
         "supplier": supplier, "supplier_reference": order.order_no, "description": order.ordered_at, "order_currency": "CNY",
         "start_date": order_date(order.ordered_at), "link": order.link})
-    for line in _po_lines(po["pk"], supplier_parts, entry):
-        client.post("order/po-line/", line)
+    add_lines(client, _po_lines(po["pk"], supplier_parts, entry))
     result.freight_written += sync_freight(client, po["pk"], entry, new=True)
     client.post(f"order/po/{po['pk']}/issue/", {})
     result.orders_created += 1

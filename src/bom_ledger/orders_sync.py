@@ -162,6 +162,12 @@ def sync_freight(client: Client, po_pk: int, line: Freight, new: bool = False) -
     return True
 
 
+def add_lines(client: Client, lines: list[dict]) -> None:
+    """逐行新建采购单的商品行。InvenTree 默认把同一零件的行并进已有的一行，单价沿用旧行的，所以要关掉合并（spec 2026-12-25 §2.4）。"""
+    for line in lines:
+        client.post("order/po-line/", {**line, "merge_items": False})
+
+
 def sync_order_parameters(client: Client, templates: dict[str, int], existing: dict[tuple[int, int], dict],
                           po_pk: int, line, update: bool, fields: dict[str, str] = ORDER_PARAMETERS) -> int:
     """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
@@ -269,14 +275,13 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
                 "order_currency": "CNY",
                 "start_date": order_date(order_lines[0].ordered_at),
             })
-            for line in order_lines:
-                client.post("order/po-line/", {
-                    "order": po["pk"],
-                    "part": supplier_parts[line.c_code],
-                    "quantity": str(line.quantity),
-                    "purchase_price": str(line.unit_price),
-                    "purchase_price_currency": "CNY",
-                })
+            add_lines(client, [{
+                "order": po["pk"],
+                "part": supplier_parts[line.c_code],
+                "quantity": str(line.quantity),
+                "purchase_price": str(line.unit_price),
+                "purchase_price_currency": "CNY",
+            } for line in order_lines])
             result.freight_written += sync_freight(client, po["pk"], order_lines[0], new=True)
             client.post(f"order/po/{po['pk']}/issue/", {})
             result.orders_created += 1

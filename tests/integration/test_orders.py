@@ -69,6 +69,18 @@ def test_orders_follow_signing_and_ignore_stale_exports(client, basics, make_ord
     assert (after["status"], after["status_custom_key"]) == (completed["status"], completed["status_custom_key"])
 
 
+def test_rows_with_the_same_part_stay_separate_lines_with_their_own_prices(client, basics, make_order_file):
+    """InvenTree 默认把同一零件的商品行合并，单价沿用第一行的。"""
+    run = uuid.uuid4().int % 10**9
+    order_no = f"SO-U{run}-S"
+    path = make_order_file("same.xlsx", *[(order_no, "已发货", f"C94{run:09d}1", "B", "贴片电阻", "N", "M", "0603", quantity, price, None)
+                                          for quantity, price in ((10, 0.1), (20, 0.05))])
+    sync_orders(client, basics, read_order_file(path))
+    po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
+    lines = client.list("order/po-line/", order=po["pk"])
+    assert sorted((float(li["quantity"]), float(li["purchase_price"])) for li in lines) == [(10, 0.1), (20, 0.05)]
+
+
 def test_pending_order_left_by_an_interrupted_run_fails_loudly(client, basics, make_order_file):
     run = uuid.uuid4().int % 10**9
     order_no = f"SO-P{run}"

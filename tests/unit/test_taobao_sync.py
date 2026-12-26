@@ -127,6 +127,11 @@ def test_two_products_of_the_same_part_share_it(inv):
     assert (r.parts_created, len(inv.rows["part/"]), len(inv.rows["company/part/"])) == (1, 1, 2)
 
 
+def test_two_lines_of_the_same_product_keep_their_own_prices(inv):
+    run(inv, [order(status="卖家已发货", lines=[line(price="1.00"), line(price="3.00")], paid="4.00")], [row()])
+    assert [D(li["purchase_price"]) for li in inv.rows["order/po-line/"]] == [D(1), D(3)]
+
+
 def test_stock_goes_to_the_drawer_in_the_map(inv):
     drawer = inv._add("stock/location/", {"name": "A-R03"})
     run(inv, [order(lines=[line("1"), line("2")], paid="2.00")], [row("1", location="A-R03"), row("2", code="C82")])

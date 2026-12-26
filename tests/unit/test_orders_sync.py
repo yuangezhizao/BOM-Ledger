@@ -15,7 +15,8 @@ BASICS = Basics(inbox=1, cabinet=2, bags=3, lcsc=7, component_root=100)
 class FakeInvenTree:
     """内存中的 InvenTree：只实现 sync_orders 用到的接口，状态流转与实测一致。
 
-    收齐后完成，只有待下单与已下单能取消；已完成的采购单被锁定，不能再改附加行（spec 2026-12-21 §2.8.1）；参数按「对象 + 模板」唯一。
+    收齐后完成，只有待下单与已下单能取消；已完成的采购单被锁定，不能再改附加行（spec 2026-12-21 §2.8.1）；参数按「对象 + 模板」唯一；
+    同一零件的商品行默认合并（spec 2026-12-25 §2.4）。
     """
 
     PATHS = ("part/", "company/", "company/part/", "company/part/manufacturer/", "part/category/", "generic/status/custom/",
@@ -74,6 +75,13 @@ class FakeInvenTree:
         if path == "order/po/":
             return self._add(path, {**data, "status": PENDING, "status_custom_key": None})
         if path == "order/po-line/":
+            # 默认并入同一零件已有的行（InvenTree 1.7.6 的 PurchaseOrderLineItemViewSet.create）
+            data = dict(data)
+            merge = data.pop("merge_items", True)
+            same = next((li for li in self.list(path, order=data["order"]) if li["part"] == data["part"]), None)
+            if merge and same is not None:
+                same["quantity"] = str(float(same["quantity"]) + float(data["quantity"]))
+                return same
             return self._add(path, {**data, "received": 0.0})
         if path == "order/po-extra-line/":
             self._locked(data["order"])
