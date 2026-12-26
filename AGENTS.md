@@ -63,9 +63,9 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
 只适用于 Cursor Cloud Agent 的 VM。
 
 - **身份**：提交身份为仓库配置的 `Cursor Agent <cursoragent@cursor.com>`，带 SSH 签名。环境注入了 `GIT_AUTHOR_*`、`GIT_COMMITTER_*` 时，提交、rebase 前要加 `env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL`。
-- **`Co-authored-by` 尾注**：`.git/config` 的 `core.hooksPath` 指向 `~/.cursor/agent-hooks/<id>/`，其中的 `commit-msg` 与 `prepare-commit-msg` 由 Cursor 在每次 Agent Run 启动时生成，会把发起本次 Run 的 Cursor 账户追加为 `Co-authored-by`（`prepare-commit-msg` 在 `--no-verify` 时也运行）。本仓允许带该尾注，但地址只能是 `远哥制造 <yuangezhizao@users.noreply.github.com>`。
-  - 每次 Run 第一次提交前，查看两个 `*.cursor.co-author` 文件中的 `CO_AUTHORS`，不是该地址就改成它；只对本次 Run 有效。
-  - 不要用 `--no-verify`（`pre-commit` 做密钥扫描）；推送前用 `git log --format=%B origin/dev..HEAD | grep -i co-authored-by` 确认没有其他地址。
+- **`Co-authored-by` 尾注**：`.git/config` 的 `core.hooksPath` 指向 `~/.cursor/agent-hooks/<id>/`，其中的 `commit-msg` 与 `prepare-commit-msg` 由 Cursor 生成，会把发起本次 Run 的 Cursor 账户追加为 `Co-authored-by`（`prepare-commit-msg` 在 `--no-verify` 时也运行）。用 pi 开发时不带该尾注，只以 Cursor 用户为作者；在 Cursor 中开发时允许带，地址只能是 `远哥制造 <yuangezhizao@users.noreply.github.com>`。
+  - 提交前查看两个 `*.cursor.co-author` 文件中的 `CO_AUTHORS`：用 pi 时清空，在 Cursor 中不是该地址就改成它。Cursor 会在 Run 中途重新生成这两个文件，每次提交前都要查看。
+  - 不要用 `--no-verify`（`pre-commit` 做密钥扫描）；推送前用 `git log --format=%B origin/dev..HEAD | grep -i co-authored-by` 确认符合上面的约定。
 - **保留作者时间**：rebase（含 fixup、reword）和 `--amend` 都要保留 author time，committer time 可以变化。不要用 `--reset-author`、`--ignore-date`、`--date`，也不用 `--committer-date-is-author-date`。
 - **PR 与 GitHub 账户**：推送可以使用 Cloud Agent 自带的 `cursor` 账户凭据，创建、更新 PR 用其自带的 PR 管理工具。`gh`（`cursor` 账户）的写操作会返回 HTTP 403 `Resource not accessible by integration`，需要时请作者 `gh auth login` 登录本人账户，登录随时可能被环境刷新覆盖。
 - **打码**：`git remote -v`、push 报错可能显示带令牌的地址，输出前要先打码。

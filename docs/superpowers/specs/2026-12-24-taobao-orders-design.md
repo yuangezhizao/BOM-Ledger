@@ -355,7 +355,8 @@ taobao/
 | spec 表头与其他项目一致 | `docs/superpowers/AGENTS.md`「格式」，本 PR 新增 |
 | 更新上一个 PR 的状态不单独成提交 | `docs/superpowers/AGENTS.md`「改写已有文档」，本 PR 新增 |
 | 精简命令、QA 与附录；不记录整理提交的过程 | `docs/superpowers/AGENTS.md`「合并前精简」 |
-| `pi/` 开头的分支；只用 Cursor 当作者 | 不写，只适用于当前环境，由作者在会话中说明 |
+| 用 pi 开发时只用 Cursor 当作者；在 Cursor 中开发时可以带 `Co-authored-by` | 根 `AGENTS.md`「Cursor Cloud specific instructions」，PR8 新增 |
+| `pi/` 开头的分支 | 不写，只适用于当前环境，由作者在会话中说明 |
 | 审查的 XML 模板 | 不写进规则文件，每次审查前先商定；本次的做法见 plan 附录 A.3 |
 | 「遵循推荐」「我登录完成了」、文件日期 | 不写，是当次的答复 |
 
