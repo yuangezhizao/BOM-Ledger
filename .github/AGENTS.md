@@ -14,7 +14,7 @@
 - **实例**：`scripts/inventree-dev.sh "$RUNNER_TEMP/inventree-dev"` 准备一次性 InvenTree，`scripts/inventree-plugin.sh` 复制条码插件，再 `docker compose up -d --wait`；插件由集成测试与冒烟中的 `setup` 启用。脚本与 README「开发」、`.cursor/install.sh` 共用，版本号与开发用管理员账号只改脚本一处；改了它还要按 [`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」做草稿 Build。
 - **令牌**：带唯一的 `name`（`ci-<run_id>-<run_attempt>`）请求，原因见 [`tests/README.md`](../tests/README.md) §1；取到后先 `::add-mask::`，取不到时打印响应（其中没有令牌）并失败。
 - **测试**：根 `AGENTS.md` 的命令另加 `-rs --junitxml`。集成测试在缺环境变量或实例异常时会 skipped、退出码仍为 0，所以用 JUnit XML 核对 skipped 为 0、集成测试运行数不少于 `--collect-only -m integration` 收集到的数；新增 `skip` 的测试会让这一步失败，要先改核对。
-- **失败时**：`📋 实例日志` 折叠打印 `docker compose ps -a` 与每个容器最后 200 行日志。实例起不来先看 `inventree-server` 与 `inventree-db`；`invoke update` 失败多是拉取镜像或 PyPI 的瞬时故障，重跑即可。
+- **失败时**：`📋 实例日志` 折叠打印 `docker compose ps -a` 与每个容器最后 200 行日志。实例起不来先看 `inventree-server` 与 `inventree-db`；拉取镜像失败时脚本自己重试，最多 5 次、共等 7.5 分钟，结果写成 run 摘要页的注解；`invoke update` 失败多是 PyPI 的瞬时故障，重跑即可。
 - **外部依赖**：每次从 GitHub raw 下载 InvenTree 的三个文件、从 Docker Hub 拉取约 2.0 GB 镜像、从 PyPI 安装依赖。`postgres:17`、`redis:7-alpine`、`caddy:alpine` 是会前移的标签，月度运行用来尽早发现它们带来的变化。
 
 ## 运行镜像

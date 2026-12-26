@@ -32,5 +32,45 @@ if [[ ! -e .env || ! -e docker-compose.yml || ! -e Caddyfile ]] || ! grep -Fqx "
     mv "$f.part" "$f"
   done
 fi
-docker compose pull --quiet
+
+# Annotations show up on the run summary page of GitHub Actions; elsewhere the message only goes to stderr.
+report() {
+  local level=$1 message=$2
+  if [[ -n ${GITHUB_ACTIONS:-} ]]; then
+    printf '%s\n' "::${level} title=拉取 InvenTree 镜像::${message}"
+  else
+    printf '%s\n' "inventree-dev: ${level}: ${message}" >&2
+  fi
+}
+
+# Docker Hub limits anonymous pulls per egress IP, and Cloud Agents may share one. Keep pulling so that the floating tags (postgres:17, caddy:alpine, ...) stay current,
+# and fall back to the local images only when every attempt failed (docs/superpowers/specs/2026-12-25-ci-and-in-transit-design.md §3.4).
+pull_images() {
+  local delays=(30 60 120 240) attempt=1 images image missing=''
+  until docker compose pull --quiet; do
+    if [[ $attempt -gt ${#delays[@]} ]]; then
+      if ! images=$(docker compose config --images | sort -u) || [[ -z $images ]]; then
+        report error "${attempt} 次都失败，也读不出需要哪些镜像；原因见日志中 docker compose 的报错"
+        return 1
+      fi
+      for image in $images; do
+        docker image inspect "$image" >/dev/null 2>&1 || missing+=" $image"
+      done
+      if [[ -n $missing ]]; then
+        report error "${attempt} 次都失败，本机没有这些镜像：${missing# }；原因见日志中 docker compose pull 的报错"
+        return 1
+      fi
+      report warning "${attempt} 次都失败，改用本机已有的镜像，浮动标签这次没有更新；原因见日志中 docker compose pull 的报错"
+      return 0
+    fi
+    printf '%s\n' "inventree-dev: docker compose pull failed (attempt ${attempt}), retrying in ${delays[attempt-1]}s" >&2
+    sleep "${delays[attempt-1]}"
+    attempt=$((attempt + 1))
+  done
+  if [[ $attempt -gt 1 ]]; then
+    report warning "第 ${attempt} 次才成功；前几次的原因见日志中 docker compose pull 的报错"
+  fi
+}
+
+pull_images
 docker compose run --rm inventree-server invoke update
