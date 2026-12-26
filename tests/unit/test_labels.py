@@ -26,13 +26,16 @@ def test_location_barcode_matches_inventree():
     assert json.loads(location_barcode(12)) == {"stocklocation": 12}
 
 
-@pytest.mark.parametrize("description, note", [
-    ("左列第 1 抽 · 4 cm", "4cm"),
-    ("右列第 9 抽 · 8 cm", "8cm"),
-    ("P29 的余料", ""),
-    ("", ""),
-    (None, ""),
-])
+@pytest.mark.parametrize(
+    "description, note",
+    [
+        ("左列第 1 抽 · 4 cm", "4cm"),
+        ("右列第 9 抽 · 8 cm", "8cm"),
+        ("P29 的余料", ""),
+        ("", ""),
+        (None, ""),
+    ],
+)
 def test_only_ascii_notes_are_printed(description, note):
     assert ascii_note(description) == note
 

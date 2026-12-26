@@ -30,7 +30,9 @@ class Candidate:
 class EdaSearch:
     def __init__(self, cache_path: Path):
         self.cache_path = Path(cache_path)
-        self.cache: dict[str, list[dict]] = json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path.exists() else {}
+        self.cache: dict[str, list[dict]] = (
+            json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path.exists() else {}
+        )
         # 复用连接：每次新建连接要多花一倍以上的时间
         self._session = requests.Session()
         self._session.headers["User-Agent"] = USER_AGENT
@@ -66,12 +68,14 @@ def parse(payload: dict) -> list[Candidate]:
         if not item.get("product_code"):
             continue
         tags = item.get("tags") if isinstance(item.get("tags"), dict) else {}
-        candidates.append(Candidate(
-            c_code=item["product_code"],
-            model=attributes.get("Manufacturer Part") or "",
-            brand=attributes.get("Manufacturer") or "",
-            package=attributes.get("Supplier Footprint") or "",
-            category=(tags.get("child_tag") or {}).get("name_cn") or "",
-            name=attributes.get("LCSC Part Name") or "",
-        ))
+        candidates.append(
+            Candidate(
+                c_code=item["product_code"],
+                model=attributes.get("Manufacturer Part") or "",
+                brand=attributes.get("Manufacturer") or "",
+                package=attributes.get("Supplier Footprint") or "",
+                category=(tags.get("child_tag") or {}).get("name_cn") or "",
+                name=attributes.get("LCSC Part Name") or "",
+            )
+        )
     return candidates

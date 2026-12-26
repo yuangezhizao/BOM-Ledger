@@ -21,8 +21,20 @@ class FakeInvenTree:
     同一零件的商品行默认合并（spec 2026-12-25 §2.4）。
     """
 
-    PATHS = ("part/", "company/", "company/part/", "company/part/manufacturer/", "part/category/", "generic/status/custom/",
-             "order/po/", "order/po-line/", "order/po-extra-line/", "parameter/template/", "parameter/", "stock/location/")
+    PATHS = (
+        "part/",
+        "company/",
+        "company/part/",
+        "company/part/manufacturer/",
+        "part/category/",
+        "generic/status/custom/",
+        "order/po/",
+        "order/po-line/",
+        "order/po-extra-line/",
+        "parameter/template/",
+        "parameter/",
+        "stock/location/",
+    )
 
     def __init__(self):
         self.rows = {path: [] for path in self.PATHS}
@@ -78,7 +90,10 @@ class FakeInvenTree:
             return self._add(path, {**data, "status": PENDING, "status_custom_key": None})
         if path == "order/po-line/":
             # 默认并入同一零件已有的行（InvenTree 1.7.6 的 PurchaseOrderLineItemViewSet.create）
-            data = {**data, "purchase_price": str(round(Decimal(data["purchase_price"]), 6))}  # 单价存 6 位小数，恰好一半时取偶数
+            data = {
+                **data,
+                "purchase_price": str(round(Decimal(data["purchase_price"]), 6)),
+            }  # 单价存 6 位小数，恰好一半时取偶数
             merge = data.pop("merge_items", True)
             same = next((li for li in self.list(path, order=data["order"]) if li["part"] == data["part"]), None)
             if merge and same is not None:
@@ -88,7 +103,12 @@ class FakeInvenTree:
         if path == "order/po-extra-line/":
             self._locked(data["order"])
         if path == "parameter/":
-            assert not [r for r in self.rows[path] if (r["model_type"], r["model_id"], r["template"]) == (data["model_type"], data["model_id"], data["template"])]
+            assert not [
+                r
+                for r in self.rows[path]
+                if (r["model_type"], r["model_id"], r["template"])
+                == (data["model_type"], data["model_id"], data["template"])
+            ]
         if path in self.rows:
             return self._add(path, {"parent": None, **data})
         pk, action = int(path.split("/")[2]), path.split("/")[3]
@@ -130,12 +150,19 @@ class FakeInvenTree:
         self.rows[base].remove(row)
 
     def extras(self, order_no):
-        return [(e["reference"], e["description"], e["price"]) for e in self.list("order/po-extra-line/", order=self.po(order_no)["pk"])]
+        return [
+            (e["reference"], e["description"], e["price"])
+            for e in self.list("order/po-extra-line/", order=self.po(order_no)["pk"])
+        ]
 
     def params(self, order_no):
         names = {t["pk"]: t["name"] for t in self.rows["parameter/template/"]}
         pk = self.po(order_no)["pk"]
-        return {names[p["template"]]: p["data"] for p in self.rows["parameter/"] if (p["model_type"], p["model_id"]) == (PO_MODEL, pk)}
+        return {
+            names[p["template"]]: p["data"]
+            for p in self.rows["parameter/"]
+            if (p["model_type"], p["model_id"]) == (PO_MODEL, pk)
+        }
 
     def po(self, order_no):
         return next((po for po in self.rows["order/po/"] if po["supplier_reference"] == order_no), None)
@@ -145,14 +172,34 @@ class FakeInvenTree:
 
 
 def line(order_no, status, c_code, received_at=None, category="贴片电阻", quantity=10, **extra):
-    return OrderLine(order_no, status, "2026/11/27 11:11", c_code, "B", category, "N", "M", "0603", quantity, Decimal("0.1"), received_at, **extra)
+    return OrderLine(
+        order_no,
+        status,
+        "2026/11/27 11:11",
+        c_code,
+        "B",
+        category,
+        "N",
+        "M",
+        "0603",
+        quantity,
+        Decimal("0.1"),
+        received_at,
+        **extra,
+    )
 
 
 SIGNED = "2026/12/01 10:00"
 
 
 def counts(result):
-    return (result.parts_created, result.orders_created, result.orders_received, result.states_updated, result.orders_cancelled)
+    return (
+        result.parts_created,
+        result.orders_created,
+        result.orders_received,
+        result.states_updated,
+        result.orders_cancelled,
+    )
 
 
 @pytest.fixture
@@ -333,7 +380,9 @@ def test_a_part_replaced_in_transit_is_created(inv):
 
 def test_reimport_in_transit_writes_nothing(inv):
     """InvenTree 返回的数量与单价是数字，与导出的写法不同。"""
-    sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C1", quantity=100)])
+    sync_orders(
+        inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C1", quantity=100)]
+    )
     for po_line in inv.rows["order/po-line/"]:
         po_line.update(quantity=100.0, purchase_price="0.100000")
     inv.writes.clear()
@@ -348,7 +397,9 @@ def test_an_import_interrupted_at_any_write_is_finished_by_the_next_one(after):
 
     def run(fail_at):
         inv = FakeInvenTree()
-        sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C2", quantity=5)])
+        sync_orders(
+            inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C2", quantity=5)]
+        )
         for name in ("post", "delete"):
             real = getattr(inv, name)
 
@@ -428,12 +479,17 @@ def test_receive_outstanding_uses_exact_decimal_quantities():
 
     client = Lines()
     assert receive_outstanding(client, 10, location=1) is True
-    assert client.posted == [{"location": 1, "items": [{"line_item": 1, "quantity": "0.2", "location": 1, "batch_code": ""}]}]
+    assert client.posted == [
+        {"location": 1, "items": [{"line_item": 1, "quantity": "0.2", "location": 1, "batch_code": ""}]}
+    ]
 
 
 def test_new_parts_get_a_manufacturer_part_and_a_package_parameter(inv):
-    lines = [line("SO-A", "开始打包", "C1"), line("SO-A", "开始打包", "C2"),
-             OrderLine("SO-A", "开始打包", "2026/11/27 11:11", "C3", "", "贴片电阻", "N", "M", "", 1, Decimal(1), None)]
+    lines = [
+        line("SO-A", "开始打包", "C1"),
+        line("SO-A", "开始打包", "C2"),
+        OrderLine("SO-A", "开始打包", "2026/11/27 11:11", "C3", "", "贴片电阻", "N", "M", "", 1, Decimal(1), None),
+    ]
     sync_orders(inv, BASICS, lines)
     [maker] = inv.rows["company/"]
     assert (maker["name"], maker["is_manufacturer"], maker["is_supplier"]) == ("B", True, False)
@@ -459,11 +515,23 @@ def test_existing_part_without_a_supplier_part_reuses_its_manufacturer_part(inv)
 
 
 def test_order_details_become_parameters_and_a_start_date(inv):
-    details = {"shipped_at": "2026/11/28 15:00", "courier": "顺丰微小件", "tracking_no": "SF0001", "invoice_no": "", "bom_tag": "运费已退"}
+    details = {
+        "shipped_at": "2026/11/28 15:00",
+        "courier": "顺丰微小件",
+        "tracking_no": "SF0001",
+        "invoice_no": "",
+        "bom_tag": "运费已退",
+    }
     sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, **details)])
     assert (inv.po("SO-A")["start_date"], inv.po("SO-A")["description"]) == ("2026-11-27", "2026/11/27 11:11")
-    assert inv.params("SO-A") == {"下单时间": "2026/11/27 11:11", "发货日期": "2026/11/28 15:00", "快递公司": "顺丰微小件",
-                                  "快递单号": "SF0001", "签收日期": SIGNED, "bom标识": "运费已退"}
+    assert inv.params("SO-A") == {
+        "下单时间": "2026/11/27 11:11",
+        "发货日期": "2026/11/28 15:00",
+        "快递公司": "顺丰微小件",
+        "快递单号": "SF0001",
+        "签收日期": SIGNED,
+        "bom标识": "运费已退",
+    }
     assert inv.po("SO-A")["batches"] == {"SO-A"}
 
 
@@ -479,11 +547,15 @@ def test_parameters_follow_a_placed_order_but_a_completed_one_only_gains_missing
 
 
 def test_freight_is_an_extra_line_written_before_the_order_is_issued(inv):
-    result = sync_orders(inv, BASICS, [line("SO-A", "立创商城处理中", "C1", freight=Decimal(3)), line("SO-B", "开始打包", "C2")])
+    result = sync_orders(
+        inv, BASICS, [line("SO-A", "立创商城处理中", "C1", freight=Decimal(3)), line("SO-B", "开始打包", "C2")]
+    )
     assert result.freight_written == 1
     assert inv.extras("SO-A") == [("运费", "", "3")]
     assert inv.extras("SO-B") == []
-    assert inv.writes.index(("POST", "order/po-extra-line/")) < inv.writes.index(("POST", f"order/po/{inv.po('SO-A')['pk']}/issue/"))
+    assert inv.writes.index(("POST", "order/po-extra-line/")) < inv.writes.index(
+        ("POST", f"order/po/{inv.po('SO-A')['pk']}/issue/")
+    )
 
 
 def test_freight_follows_the_export_until_the_order_is_received(inv):
@@ -502,8 +574,10 @@ def test_freight_follows_the_export_until_the_order_is_received(inv):
 
 
 def test_reimport_with_freight_and_details_writes_nothing(inv):
-    lines = [line("SO-A", SHIPPED, "C1", SIGNED, tracking_no="JDVC0001", freight=Decimal(3)),
-             line("SO-B", SHIPPED, "C2", tracking_no="JDVC0002", invoice_no="2695", freight=Decimal("1.5"))]
+    lines = [
+        line("SO-A", SHIPPED, "C1", SIGNED, tracking_no="JDVC0001", freight=Decimal(3)),
+        line("SO-B", SHIPPED, "C2", tracking_no="JDVC0002", invoice_no="2695", freight=Decimal("1.5")),
+    ]
     sync_orders(inv, BASICS, lines)
     inv.writes.clear()
     result = sync_orders(inv, BASICS, lines)

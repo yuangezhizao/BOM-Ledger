@@ -45,11 +45,15 @@ class BomLedgerBarcodes(BarcodeMixin, InvenTreePlugin):
             from stock.models import StockItem
 
             order, sku = bag
-            return self._one(StockItem, StockItem.objects.filter(batch=order, supplier_part__SKU=sku), user, f"订单 {order} 的 {sku}")
+            return self._one(
+                StockItem, StockItem.objects.filter(batch=order, supplier_part__SKU=sku), user, f"订单 {order} 的 {sku}"
+            )
         if order := parse_delivery_note(barcode_data):
             from order.models import PurchaseOrder
 
-            return self._one(PurchaseOrder, PurchaseOrder.objects.filter(supplier_reference=order), user, f"订单 {order}")
+            return self._one(
+                PurchaseOrder, PurchaseOrder.objects.filter(supplier_reference=order), user, f"订单 {order}"
+            )
         return None
 
     @staticmethod

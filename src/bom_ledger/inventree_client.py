@@ -1,7 +1,9 @@
 import requests
 from inventree.api import InvenTreeAPI
 
-FORBIDDEN_HINT = "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
+FORBIDDEN_HINT = (
+    "令牌所属的账号没有这项权限：setup 与 accounts 用超级管理员的令牌，导入用 bom-ledger 的令牌（docs/deploy.md §3）"
+)
 
 
 class InvenTreeError(RuntimeError):
@@ -81,5 +83,10 @@ class Client:
         if value is None:
             return None
         return next(
-            (item for item in self.list(path, **params) if item.get(field) is not None and str(item[field]) == str(value)), None
+            (
+                item
+                for item in self.list(path, **params)
+                if item.get(field) is not None and str(item[field]) == str(value)
+            ),
+            None,
         )

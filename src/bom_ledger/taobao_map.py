@@ -16,7 +16,14 @@ from bom_ledger.eda_search import Candidate
 from bom_ledger.taobao_orders import CLOSED, REFUNDED, TOP_UP, TaobaoLine, TaobaoOrder, item_id_of, sku_id_of
 
 BOOK, SKIP = "入账", "跳过"
-EXACT, SEVERAL, PREFIX, NOT_FOUND, NO_MODEL, FAILED = "完全一致", "多个候选", "只对上前缀", "查不到", "没有型号", "查询失败"
+EXACT, SEVERAL, PREFIX, NOT_FOUND, NO_MODEL, FAILED = (
+    "完全一致",
+    "多个候选",
+    "只对上前缀",
+    "查不到",
+    "没有型号",
+    "查询失败",
+)
 DETAIL_COLUMNS = ["型号", "品牌", "封装", "分类", "描述"]
 # 作者填写或确认的列在前，核对时不用来回滚动
 AUTHOR_COLUMNS = ["处理", "编号", "每件个数", "库位", *DETAIL_COLUMNS]
@@ -26,8 +33,13 @@ IPN = re.compile(r"^(C\d+|TB-\d+(-(SKU|SUB)-\d+)?)$")
 # 封装、接口、线规等看起来像型号的词
 _NOT_MODEL = re.compile(
     r"^(SOT|SOP|SOIC|SO-?\d|QFN|DFN|WSON|LGA|LQFP|LQPF|QFP|MSOP|TSSOP|VSSOP|SSOP|WLCSP|TSOT|SMD|USON|UFDFN|VQFN|WQFN|XQFN|TDFN|TQFN|TSOP|ESOP"
-    r"|TO-?\d{2,3}(-|$)|SC-?(70|89)|DIP|FFC|FPC|X[57]R|BLE|WI-?FI|USB|M\.2|IP6\d(?!\d)|[PSXZG]H\d\.\d|\d+AWG|(\d+P){2,}|\d+/)", re.IGNORECASE)
-_UNIT = re.compile(r"^[\d./x*-]+(V|A|MA|MAH|UF|NF|PF|UH|NH|HZ|KHZ|MHZ|GHZ|W|PIN|P|K|KB|MB|GB|GBIT|MM|CM|DB|KG|G|MT|BIT|D)?$", re.IGNORECASE)
+    r"|TO-?\d{2,3}(-|$)|SC-?(70|89)|DIP|FFC|FPC|X[57]R|BLE|WI-?FI|USB|M\.2|IP6\d(?!\d)|[PSXZG]H\d\.\d|\d+AWG|(\d+P){2,}|\d+/)",
+    re.IGNORECASE,
+)
+_UNIT = re.compile(
+    r"^[\d./x*-]+(V|A|MA|MAH|UF|NF|PF|UH|NH|HZ|KHZ|MHZ|GHZ|W|PIN|P|K|KB|MB|GB|GBIT|MM|CM|DB|KG|G|MT|BIT|D)?$",
+    re.IGNORECASE,
+)
 # 标题常写主控芯片的型号，查到的可能是芯片而不是这块板子，要看立创的分类
 _BOARD = re.compile(r"模块|开发板|小系统|核心板|扩展板|转接|屏")
 _BOARD_CATEGORY = re.compile(r"模块|开发板|树莓派|显示屏|评估板")
@@ -49,7 +61,13 @@ def model_words(title: str, style: str) -> list[str]:
     for text in (style, title):
         for word in re.findall(r"(?<![A-Za-z0-9])[A-Z0-9][A-Za-z0-9]*(?:[-./,+][A-Za-z0-9.]+)*", text):
             word = word.rstrip(".")
-            if len(word) >= 5 and re.search(r"[A-Z]", word) and re.search(r"\d", word) and not _NOT_MODEL.match(word) and not _UNIT.match(word):
+            if (
+                len(word) >= 5
+                and re.search(r"[A-Z]", word)
+                and re.search(r"\d", word)
+                and not _NOT_MODEL.match(word)
+                and not _UNIT.match(word)
+            ):
                 words.append(word)
     return list(dict.fromkeys(words))[:3]
 
@@ -141,18 +159,31 @@ def update_map(path: Path, orders: list[TaobaoOrder], search: Search) -> MapResu
         row = known.get(key)
         if row is None:
             row = {name: "" for name in COLUMNS} | {
-                "每件个数": pack_size(line.title, line.style), "店铺名称": order.shop, "商品名称": line.title, "型号款式": line.style,
-                "商品链接": line.link, "商品 ID": line.item_id, "skuId": line.sku_id, "匹配": FAILED}
+                "每件个数": pack_size(line.title, line.style),
+                "店铺名称": order.shop,
+                "商品名称": line.title,
+                "型号款式": line.style,
+                "商品链接": line.link,
+                "商品 ID": line.item_id,
+                "skuId": line.sku_id,
+                "匹配": FAILED,
+            }
             new.append(row)
         if row["匹配"] == FAILED and row["处理"] != SKIP:
             _fill_match(row, *match(line.title, line.style, search))
-        latest = next((li for _, li in sorted(purchases, key=lambda p: p[0].ordered_at, reverse=True) if li.sku_id), line)
+        latest = next(
+            (li for _, li in sorted(purchases, key=lambda p: p[0].ordered_at, reverse=True) if li.sku_id), line
+        )
         if latest.sku_id or not row["skuId"]:
             row |= {"商品链接": latest.link, "skuId": latest.sku_id}
         first = min(o.ordered_at for o, _ in purchases)
-        row["购买"] = f"{len({o.order_no for o, _ in purchases})} 单 {sum(li.quantity for _, li in purchases)} 件，{first[:10]} 至 {order.ordered_at[:10]}"
+        row["购买"] = (
+            f"{len({o.order_no for o, _ in purchases})} 单 {sum(li.quantity for _, li in purchases)} 件，{first[:10]} 至 {order.ordered_at[:10]}"
+        )
     rows += sorted(new, key=lambda row: (row["店铺名称"], row["匹配"], row["商品名称"]))
-    _number_tb(rows, {key: min((o.ordered_at, li.sub_order_no) for o, li in purchases)[1] for key, purchases in bought.items()})
+    _number_tb(
+        rows, {key: min((o.ordered_at, li.sub_order_no) for o, li in purchases)[1] for key, purchases in bought.items()}
+    )
     write_map(path, rows)
     return MapResult(total=len(rows), added=len(new), pending=sum(not decided(row) for row in rows))
 
@@ -160,7 +191,8 @@ def update_map(path: Path, orders: list[TaobaoOrder], search: Search) -> MapResu
 def decided(row: dict[str, str]) -> bool:
     """已核对完：跳过，或入账且编号、每件个数都有效。"""
     return row["处理"] == SKIP or (
-        row["处理"] == BOOK and bool(IPN.match(row["编号"])) and row["每件个数"].isdigit() and int(row["每件个数"]) > 0)
+        row["处理"] == BOOK and bool(IPN.match(row["编号"])) and row["每件个数"].isdigit() and int(row["每件个数"]) > 0
+    )
 
 
 def part_details(rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
@@ -178,7 +210,14 @@ def _fill_match(row: dict[str, str], result: str, candidates: list[Candidate]) -
     row["候选"] = "；".join(f"{c.c_code} {c.brand} {c.model}" for c in candidates[:5])
     if result == EXACT and not row["编号"]:
         c = candidates[0]
-        found = {"编号": c.c_code, "型号": c.model, "品牌": c.brand, "封装": c.package, "分类": c.category, "描述": c.name}
+        found = {
+            "编号": c.c_code,
+            "型号": c.model,
+            "品牌": c.brand,
+            "封装": c.package,
+            "分类": c.category,
+            "描述": c.name,
+        }
         # 查询失败后重查时，作者可能已经填了一部分，只填空着的列
         row |= {name: value for name, value in found.items() if not row[name]}
 

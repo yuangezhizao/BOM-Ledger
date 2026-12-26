@@ -58,7 +58,9 @@ def setup():
     ensure_plugin(client)
     changed = keep_depleted_stock(client)
     ensure_currency(client)
-    click.echo(f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，默认货币 {CURRENCY}")
+    click.echo(
+        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，默认货币 {CURRENCY}"
+    )
 
 
 @main.command()
@@ -89,7 +91,9 @@ def import_orders(files):
 
 @main.command("archive-orders")
 @click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 lcsc/。")
+@click.option(
+    "--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 lcsc/。"
+)
 def archive_orders_command(files, out):
     """把已签收的订单去掉个人信息后写成 CSV，每张订单一个文件（不连接 InvenTree）。"""
     r = archive_orders(read_order_files(list(files)), out)
@@ -101,15 +105,32 @@ _HARS = click.argument("files", nargs=-1, required=True, type=click.Path(exists=
 
 @main.command("match-taobao")
 @_HARS
-@click.option("--map", "map_path", required=True, type=click.Path(dir_okay=False, path_type=Path), help="对应表 CSV，不存在时新建；含私人商品，不要放进仓库。")
-@click.option("--cache", default=Path.home() / ".cache/bom-ledger/eda.json", type=click.Path(dir_okay=False, path_type=Path), help="查询结果的缓存。")
+@click.option(
+    "--map",
+    "map_path",
+    required=True,
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="对应表 CSV，不存在时新建；含私人商品，不要放进仓库。",
+)
+@click.option(
+    "--cache",
+    default=Path.home() / ".cache/bom-ledger/eda.json",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="查询结果的缓存。",
+)
 def match_taobao(files, map_path, cache):
     """读取淘宝订单的 HAR，更新「淘宝商品 → 编号」的对应表，查立创编号作候选（不连接 InvenTree）。"""
     r = update_map(map_path, read_hars(list(files)), EdaSearch(cache))
     click.echo(f"商品 {r.total} 种，新增 {r.added}，还没核对完 {r.pending}")
 
 
-_MAP = click.option("--map", "map_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path), help="核对过的对应表 CSV。")
+_MAP = click.option(
+    "--map",
+    "map_path",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="核对过的对应表 CSV。",
+)
 
 
 @main.command("import-taobao")
@@ -134,8 +155,15 @@ def import_taobao(files, map_path, account):
 @main.command("archive-taobao")
 @_HARS
 @_MAP
-@click.option("--account", required=True, type=click.IntRange(min=1), help="账号的编号，归档写进 account-<编号>.csv；归档是公开的，不用昵称。")
-@click.option("--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 taobao/。")
+@click.option(
+    "--account",
+    required=True,
+    type=click.IntRange(min=1),
+    help="账号的编号，归档写进 account-<编号>.csv；归档是公开的，不用昵称。",
+)
+@click.option(
+    "--out", required=True, type=click.Path(file_okay=False, path_type=Path), help="归档目录，如仓库中的 taobao/。"
+)
 def archive_taobao_command(files, map_path, account, out):
     """把一个账号交易成功且核对完的淘宝订单写进 CSV，只含入账的商品（不连接 InvenTree）。"""
     r = archive_taobao(read_hars(list(files)), read_map(map_path), str(account), out)
@@ -167,7 +195,9 @@ def _drawer_labels(client: Client) -> dict[str, list[Label]]:
         locs = found.get(name, [])
         if len(locs) > 1:
             where = "、".join(loc.get("pathstring", name) for loc in locs)
-            raise ValueError(f"InvenTree 中有 {len(locs)} 个名为 {name} 的库位：{where}；删掉多余的，再运行 bom-ledger setup")
+            raise ValueError(
+                f"InvenTree 中有 {len(locs)} 个名为 {name} 的库位：{where}；删掉多余的，再运行 bom-ledger setup"
+            )
         # 柜本身不存在时 cabinets 中没有它，不能用 get 得到 None 去和顶层库位的 parent（也是 None）比较
         if cabinet not in cabinets or not locs or locs[0].get("parent") != cabinets[cabinet]:
             raise ValueError(f"元件柜/{cabinet} 下没有抽屉 {name}；先运行 bom-ledger setup")

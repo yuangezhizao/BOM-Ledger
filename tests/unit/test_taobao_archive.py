@@ -9,7 +9,15 @@ from tests.unit.test_taobao_sync import line, order, row
 ROWS = [row("1", pack="100"), row("2", action="跳过", code="", 商品名称="私人商品2"), row("3", code="TB-3")]
 ORDERS = [
     order("1009", lines=[line("1")], at="2026-05-01 00:00:00"),
-    order("1001", lines=[line("1", 2, "5.00"), line("2", price="30.00")], paid="43.00", freight="3.00", platform="天猫", total="50.00", discount="7.00"),
+    order(
+        "1001",
+        lines=[line("1", 2, "5.00"), line("2", price="30.00")],
+        paid="43.00",
+        freight="3.00",
+        platform="天猫",
+        total="50.00",
+        discount="7.00",
+    ),
     order("1002", lines=[line("2")]),
     order("1003", "卖家已发货", tracking_no="78001"),
     order("1004", "交易关闭"),
@@ -27,29 +35,80 @@ def test_one_file_per_account_in_the_order_of_purchase(tmp_path):
     assert sorted(p.name for p in tmp_path.rglob("*.*")) == ["account-1.csv", "parts.csv"]
     header, first, second = read(tmp_path / "account-1.csv")
     assert dict(zip(header, first, strict=True)) == {
-        "订单号": "1001", "订单提交时间": "2026-04-07 12:00:00", "订单状态": "交易成功", "店铺名称": "测试电子", "商品名称": "商品1",
-        "商品链接": "https://detail.tmall.com/item.htm?id=1", "型号款式": "", "商品数量": "2", "商品金额": "5.00", "实付金额": "43.00", "运费": "3.00",
-        "物流公司": "", "平台": "天猫", "总价": "50.00", "优惠": "7.00", "优惠前单价": "", "商品 ID": "1", "skuId": "", "子订单号": "",
-        "编号": "C81", "每件个数": "100", "入库数量": "200", "入账金额": "10.00"}
+        "订单号": "1001",
+        "订单提交时间": "2026-04-07 12:00:00",
+        "订单状态": "交易成功",
+        "店铺名称": "测试电子",
+        "商品名称": "商品1",
+        "商品链接": "https://detail.tmall.com/item.htm?id=1",
+        "型号款式": "",
+        "商品数量": "2",
+        "商品金额": "5.00",
+        "实付金额": "43.00",
+        "运费": "3.00",
+        "物流公司": "",
+        "平台": "天猫",
+        "总价": "50.00",
+        "优惠": "7.00",
+        "优惠前单价": "",
+        "商品 ID": "1",
+        "skuId": "",
+        "子订单号": "",
+        "编号": "C81",
+        "每件个数": "100",
+        "入库数量": "200",
+        "入账金额": "10.00",
+    }
     assert second[:2] == ["1009", "2026-05-01 00:00:00"]
 
 
 def test_the_first_columns_are_those_of_the_export_in_order():
     """淘宝导出的 13 列中只有物流单号不归档。"""
-    exported = ["订单号", "订单提交时间", "订单状态", "店铺名称", "商品名称", "商品链接", "型号款式", "商品数量", "商品金额", "实付金额", "运费", "物流公司", "物流单号"]
+    exported = [
+        "订单号",
+        "订单提交时间",
+        "订单状态",
+        "店铺名称",
+        "商品名称",
+        "商品链接",
+        "型号款式",
+        "商品数量",
+        "商品金额",
+        "实付金额",
+        "运费",
+        "物流公司",
+        "物流单号",
+    ]
     assert COLUMNS[:12] == exported[:12]
     assert "物流单号" not in COLUMNS
 
 
 def test_parts_are_listed_once_over_all_accounts_by_first_purchase(tmp_path):
-    archive_taobao([order("1", lines=[line("1")], at="2026-01-02 00:00:00"), order("2", lines=[line("3")], at="2026-01-03 00:00:00")], ROWS, "1", tmp_path)
+    archive_taobao(
+        [
+            order("1", lines=[line("1")], at="2026-01-02 00:00:00"),
+            order("2", lines=[line("3")], at="2026-01-03 00:00:00"),
+        ],
+        ROWS,
+        "1",
+        tmp_path,
+    )
     archive_taobao([order("3", lines=[line("3", 5)], at="2025-01-01 00:00:00")], ROWS, "2", tmp_path)
     assert [(p[0], p[1], p[-3], p[-2]) for p in read(tmp_path / "parts.csv")[1:]] == [
-        ("2025-01-01 00:00:00", "TB-3", "2", "6"), ("2026-01-02 00:00:00", "C81", "1", "100")]
+        ("2025-01-01 00:00:00", "TB-3", "2", "6"),
+        ("2026-01-02 00:00:00", "C81", "1", "100"),
+    ]
 
 
-@pytest.mark.parametrize(("changed", "first"), [
-    ({}, {"lines": [replace(line("1"), refund="退款成功")]}), ({}, {"status": "交易关闭"}), ({"处理": "跳过", "编号": ""}, {}), ({"处理": ""}, {})])
+@pytest.mark.parametrize(
+    ("changed", "first"),
+    [
+        ({}, {"lines": [replace(line("1"), refund="退款成功")]}),
+        ({}, {"status": "交易关闭"}),
+        ({"处理": "跳过", "编号": ""}, {}),
+        ({"处理": ""}, {}),
+    ],
+)
 def test_an_archived_order_that_is_no_longer_booked_is_reported(tmp_path, changed, first):
     """商品 1 与 3 用同一个编号，只看 parts.csv 发现不了。"""
     rows, other = [row("1"), row("3")], order("1002", lines=[line("3")])
@@ -70,7 +129,9 @@ def test_an_older_record_of_an_archived_order_is_ignored(tmp_path):
 def test_parts_take_blank_details_from_other_rows(tmp_path, empty):
     rows = [row(i, **({"型号": "", "品牌": "", "封装": ""} if i == empty else {})) for i in ("1", "2")]
     archive_taobao([order(lines=[line("1"), line("2")], paid="2.00")], rows, "1", tmp_path)
-    assert [p[1:7] for p in read(tmp_path / "parts.csv")[1:]] == [["C81", "MC81", "B(乙)", "SOP-8", "音频接口芯片", "编解码器"]]
+    assert [p[1:7] for p in read(tmp_path / "parts.csv")[1:]] == [
+        ["C81", "MC81", "B(乙)", "SOP-8", "音频接口芯片", "编解码器"]
+    ]
 
 
 def test_parts_tell_the_shops(tmp_path):
@@ -82,10 +143,17 @@ def test_parts_tell_the_shops(tmp_path):
 
 
 def test_amounts_of_the_whole_order_are_written_once(tmp_path):
-    archive_taobao([order(lines=[line("1"), line("3")], paid="5.00", freight="3.00", total="6.00", discount="1.00")], ROWS, "1", tmp_path)
+    archive_taobao(
+        [order(lines=[line("1"), line("3")], paid="5.00", freight="3.00", total="6.00", discount="1.00")],
+        ROWS,
+        "1",
+        tmp_path,
+    )
     header, *lines = read(tmp_path / "account-1.csv")
-    assert [[dict(zip(header, r, strict=True))[name] for name in ("订单号", "实付金额", "运费", "总价", "优惠", "入账金额")] for r in lines] == [
-        ["1001", "5.00", "3.00", "6.00", "1.00", "1.00"], ["1001", "", "", "", "", "1.00"]]
+    assert [
+        [dict(zip(header, r, strict=True))[name] for name in ("订单号", "实付金额", "运费", "总价", "优惠", "入账金额")]
+        for r in lines
+    ] == [["1001", "5.00", "3.00", "6.00", "1.00", "1.00"], ["1001", "", "", "", "", "1.00"]]
 
 
 def test_nothing_private_is_written(tmp_path):
