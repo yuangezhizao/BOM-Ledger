@@ -14,12 +14,39 @@ from bom_ledger.taobao_orders import CLOSED, ITEM_HOSTS, SUCCESS, TaobaoOrder
 from bom_ledger.taobao_sync import book, check_statuses, products_of, undecided
 
 # 前 12 列是淘宝导出的列，按原来的顺序；后面是另加的列
-COLUMNS = ["订单号", "订单提交时间", "订单状态", "店铺名称", "商品名称", "商品链接", "型号款式", "商品数量", "商品金额", "实付金额", "运费", "物流公司",
-           "平台", "总价", "优惠", "优惠前单价", "商品 ID", "skuId", "子订单号", "编号", "每件个数", "入库数量", "入账金额"]
+COLUMNS = [
+    "订单号",
+    "订单提交时间",
+    "订单状态",
+    "店铺名称",
+    "商品名称",
+    "商品链接",
+    "型号款式",
+    "商品数量",
+    "商品金额",
+    "实付金额",
+    "运费",
+    "物流公司",
+    "平台",
+    "总价",
+    "优惠",
+    "优惠前单价",
+    "商品 ID",
+    "skuId",
+    "子订单号",
+    "编号",
+    "每件个数",
+    "入库数量",
+    "入账金额",
+]
 # 整单的金额，一单多行时只写在第一行，与淘宝导出的合并单元格一致，整列求和不会重复
 _WHOLE_ORDER = [COLUMNS.index(name) for name in ("实付金额", "运费", "总价", "优惠")]
 PART_COLUMNS = ["首次购买时间", "编号", *DETAIL_COLUMNS, "购买次数", "累计数量", "店铺"]
-_ORDER_NO, _ORDERED_AT, _SUB_ORDER_NO = COLUMNS.index("订单号"), COLUMNS.index("订单提交时间"), COLUMNS.index("子订单号")
+_ORDER_NO, _ORDERED_AT, _SUB_ORDER_NO = (
+    COLUMNS.index("订单号"),
+    COLUMNS.index("订单提交时间"),
+    COLUMNS.index("子订单号"),
+)
 
 
 def archive_taobao(orders: list[TaobaoOrder], rows: list[dict[str, str]], account: str, out: Path) -> ArchiveResult:
@@ -40,13 +67,38 @@ def archive_taobao(orders: list[TaobaoOrder], rows: list[dict[str, str]], accoun
             if order.order_no in archived:
                 raise _conflict(path, order)
             continue
-        lines = sorted(([
-            order.order_no, order.ordered_at, order.status, order.shop, li.line.title,
-            f"https://{ITEM_HOSTS[order.platform]}/item.htm?id={li.line.item_id}" + (f"&skuId={li.line.sku_id}" if li.line.sku_id else ""),
-            li.line.style, str(li.line.quantity), _yuan(li.line.price), _yuan(order.paid), _yuan(order.freight), order.courier,
-            order.platform, order.total, order.discount, li.line.list_price, li.line.item_id, li.line.sku_id, li.line.sub_order_no,
-            li.product.c_code, str(li.product.pack), str(li.quantity), _yuan(li.amount),
-        ] for li in entry.lines), key=lambda line: line[_SUB_ORDER_NO])
+        lines = sorted(
+            (
+                [
+                    order.order_no,
+                    order.ordered_at,
+                    order.status,
+                    order.shop,
+                    li.line.title,
+                    f"https://{ITEM_HOSTS[order.platform]}/item.htm?id={li.line.item_id}"
+                    + (f"&skuId={li.line.sku_id}" if li.line.sku_id else ""),
+                    li.line.style,
+                    str(li.line.quantity),
+                    _yuan(li.line.price),
+                    _yuan(order.paid),
+                    _yuan(order.freight),
+                    order.courier,
+                    order.platform,
+                    order.total,
+                    order.discount,
+                    li.line.list_price,
+                    li.line.item_id,
+                    li.line.sku_id,
+                    li.line.sub_order_no,
+                    li.product.c_code,
+                    str(li.product.pack),
+                    str(li.quantity),
+                    _yuan(li.amount),
+                ]
+                for li in entry.lines
+            ),
+            key=lambda line: line[_SUB_ORDER_NO],
+        )
         for line in lines[1:]:
             for column in _WHOLE_ORDER:
                 line[column] = ""
@@ -58,7 +110,9 @@ def archive_taobao(orders: list[TaobaoOrder], rows: list[dict[str, str]], accoun
             raise _conflict(path, order)
         archived[order.order_no] = lines
     accounts = {other: _read(other) for other in sorted(Path(out).glob("account-*.csv"))} | {path: archived}
-    parts = _parts([line for lines in accounts.values() for order_lines in lines.values() for line in order_lines], rows)
+    parts = _parts(
+        [line for lines in accounts.values() for order_lines in lines.values() for line in order_lines], rows
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     ordered = sorted(archived.values(), key=lambda lines: (lines[0][_ORDERED_AT], lines[0][_ORDER_NO]))
     path.write_text(csv_text([COLUMNS, *(line for lines in ordered for line in lines)]), encoding="utf-8", newline="")
@@ -96,11 +150,20 @@ def _parts(lines: list[list[str]], rows: list[dict[str, str]]) -> list[list[str]
     for line in lines:
         bought[line[COLUMNS.index("编号")]].append(line)
     if missing := sorted(set(bought) - set(details)):
-        raise ValueError(f"已归档的编号 {'、'.join(missing[:5])} 不在对应表中；对应表改过编号时，先从归档中删去这些订单再生成")
-    return sorted([
-        min(line[_ORDERED_AT] for line in found), code, *details[code].values(),
-        str(len({line[_ORDER_NO] for line in found})), str(sum(int(line[COLUMNS.index("入库数量")]) for line in found)), _shops(found),
-    ] for code, found in bought.items())
+        raise ValueError(
+            f"已归档的编号 {'、'.join(missing[:5])} 不在对应表中；对应表改过编号时，先从归档中删去这些订单再生成"
+        )
+    return sorted(
+        [
+            min(line[_ORDERED_AT] for line in found),
+            code,
+            *details[code].values(),
+            str(len({line[_ORDER_NO] for line in found})),
+            str(sum(int(line[COLUMNS.index("入库数量")]) for line in found)),
+            _shops(found),
+        ]
+        for code, found in bought.items()
+    )
 
 
 def _shops(lines: list[list[str]]) -> str:

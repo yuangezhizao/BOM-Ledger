@@ -10,7 +10,9 @@ from bom_ledger.setup_data import ensure_basics
 def pytest_collection_modifyitems(config, items):
     if os.environ.get("BOM_LEDGER_TEST_INSTANCE") == "1":
         return
-    skip = pytest.mark.skip(reason="需要一次性 InvenTree 实例：设置 BOM_LEDGER_TEST_INSTANCE=1、INVENTREE_API_HOST 与 INVENTREE_API_TOKEN")
+    skip = pytest.mark.skip(
+        reason="需要一次性 InvenTree 实例：设置 BOM_LEDGER_TEST_INSTANCE=1、INVENTREE_API_HOST 与 INVENTREE_API_TOKEN"
+    )
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip)
@@ -24,7 +26,11 @@ REAL_ORDER = re.compile(r"^SO\d+$")
 def client():
     """连接一次性实例；实例中有真实订单时整组报错，不写入任何对象，以免测试数据混进作者检查用的真实数据。"""
     client = Client.connect(os.environ["INVENTREE_API_HOST"], os.environ["INVENTREE_API_TOKEN"])
-    real = sorted(po["supplier_reference"] for po in client.list("order/po/") if REAL_ORDER.match(po.get("supplier_reference") or ""))
+    real = sorted(
+        po["supplier_reference"]
+        for po in client.list("order/po/")
+        if REAL_ORDER.match(po.get("supplier_reference") or "")
+    )
     if real:
         pytest.fail(
             f"实例中有 {len(real)} 张真实的立创订单（如 {real[0]}），集成测试不在这样的实例上运行；"

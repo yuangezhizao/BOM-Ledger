@@ -10,14 +10,40 @@ from bom_ledger.cli import main
 from bom_ledger.lcsc_orders import CANCELLED, SHIPPED, OrderLine, read_order_file
 
 SIGNED = "2026/12/01 10:00"
-PRIVATE = {"收货人": "张三", "快递单号": "JDVC0000000001", "发票号": "26957000000000000001", "开票时间": "2026/12/02 10:00"}
+PRIVATE = {
+    "收货人": "张三",
+    "快递单号": "JDVC0000000001",
+    "发票号": "26957000000000000001",
+    "开票时间": "2026/12/02 10:00",
+}
 
 
-def line(order_no, c_code, received_at=SIGNED, status=SHIPPED, price="0.0005882353", subtotal="0.01", freight=0, quantity=17):
-    return OrderLine(order_no, status, "2026/11/27 11:11", c_code, "FOJAN(富捷)", "贴片电阻", "厚膜电阻 31.6kΩ", "FRC0603F3162TS", "0603",
-                     quantity, Decimal(price), received_at, unit="个", subtotal=subtotal, shipped_at="2026/11/28 15:27",
-                     courier="", tracking_no="JDVC0000000001", invoice_no="2695", invoiced_at="2026/12/02 10:00",
-                     bom_tag="运费已退", freight=Decimal(freight))
+def line(
+    order_no, c_code, received_at=SIGNED, status=SHIPPED, price="0.0005882353", subtotal="0.01", freight=0, quantity=17
+):
+    return OrderLine(
+        order_no,
+        status,
+        "2026/11/27 11:11",
+        c_code,
+        "FOJAN(富捷)",
+        "贴片电阻",
+        "厚膜电阻 31.6kΩ",
+        "FRC0603F3162TS",
+        "0603",
+        quantity,
+        Decimal(price),
+        received_at,
+        unit="个",
+        subtotal=subtotal,
+        shipped_at="2026/11/28 15:27",
+        courier="",
+        tracking_no="JDVC0000000001",
+        invoice_no="2695",
+        invoiced_at="2026/12/02 10:00",
+        bom_tag="运费已退",
+        freight=Decimal(freight),
+    )
 
 
 def read(path):
@@ -26,15 +52,41 @@ def read(path):
 
 
 def test_signed_orders_are_written_with_export_column_names(tmp_path):
-    lines = [line("SO-A", "C1", freight=3), line("SO-A", "C2", price="1E-7", subtotal="0.0000017"),
-             line("SO-B", "C3", received_at=None), line("SO-C", "C4", status=CANCELLED, received_at=None)]
+    lines = [
+        line("SO-A", "C1", freight=3),
+        line("SO-A", "C2", price="1E-7", subtotal="0.0000017"),
+        line("SO-B", "C3", received_at=None),
+        line("SO-C", "C4", status=CANCELLED, received_at=None),
+    ]
     result = archive_orders(lines, tmp_path)
     assert (result.written, result.unchanged) == (1, 0)
     assert sorted(p.name for p in (tmp_path / "orders").iterdir()) == ["SO-A.csv"]
     assert read(tmp_path / "orders" / "SO-A.csv") == [
         ITEM_COLUMNS,
-        ["C1", "FOJAN(富捷)", "贴片电阻", "厚膜电阻 31.6kΩ", "FRC0603F3162TS", "0603", "17", "个", "0.0005882353", "0.01"],
-        ["C2", "FOJAN(富捷)", "贴片电阻", "厚膜电阻 31.6kΩ", "FRC0603F3162TS", "0603", "17", "个", "0.0000001", "0.0000017"],
+        [
+            "C1",
+            "FOJAN(富捷)",
+            "贴片电阻",
+            "厚膜电阻 31.6kΩ",
+            "FRC0603F3162TS",
+            "0603",
+            "17",
+            "个",
+            "0.0005882353",
+            "0.01",
+        ],
+        [
+            "C2",
+            "FOJAN(富捷)",
+            "贴片电阻",
+            "厚膜电阻 31.6kΩ",
+            "FRC0603F3162TS",
+            "0603",
+            "17",
+            "个",
+            "0.0000001",
+            "0.0000017",
+        ],
     ]
     assert read(tmp_path / INDEX_NAME) == [
         ORDER_COLUMNS,
@@ -101,6 +153,7 @@ def test_cli_archives_without_connecting(order_file, tmp_path, monkeypatch):
 
 def test_index_is_in_the_order_of_purchase(tmp_path):
     """订单编号的字符串顺序与下单时间不完全一致。"""
+
     def signed(order_no, ordered_at):
         return replace(line(order_no, "C1"), ordered_at=ordered_at)
 

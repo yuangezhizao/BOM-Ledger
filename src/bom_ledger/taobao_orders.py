@@ -83,7 +83,9 @@ def read_har(path: Path) -> list[TaobaoOrder]:
                 try:
                     _keep_furthest(orders, _order(path, order_no, value["fields"], page))
                 except (KeyError, TypeError, AttributeError) as exc:
-                    raise ValueError(f"{path}：订单 {order_no} 的字段与预期不同，淘宝的接口可能改版了（{type(exc).__name__}: {exc}）") from None
+                    raise ValueError(
+                        f"{path}：订单 {order_no} 的字段与预期不同，淘宝的接口可能改版了（{type(exc).__name__}: {exc}）"
+                    ) from None
     if not orders:
         raise ValueError(f"{path}：没有读到订单；导出时订单列表为空，或淘宝的接口改版了")
     return list(orders.values())
@@ -117,23 +119,39 @@ def _page(entry: dict) -> dict:
 def _order(path: Path, order_no: str, shop: dict, page: dict) -> TaobaoOrder:
     pay = page[f"orderPayment_{order_no}"]["fields"]
     where = f"{path}：订单 {order_no} "
-    if not (isinstance(shop["createTime"], str) and shop["createTime"] and isinstance(shop["tradeTitle"], str) and shop["tradeTitle"]):
+    if not (
+        isinstance(shop["createTime"], str)
+        and shop["createTime"]
+        and isinstance(shop["tradeTitle"], str)
+        and shop["tradeTitle"]
+    ):
         raise ValueError(f"{where}没有下单时间或状态，淘宝的接口可能改版了")
     logistics = page.get(f"orderLogistics_{order_no}") or {}
     packages = ((logistics.get("fields") or {}).get("packagePreview") or {}).get("packageViewList") or [{}]
     link = shop.get("orderDetailUrl") or ""
     link = f"https:{link}" if link.startswith("//") else link
     platform = TMALL if "tmall.com" in link else TAOBAO
-    lines = tuple(_line(path, order_no, key.split("_")[2], platform, component["fields"]["item"], component)
-                  for key, component in page.items() if key.startswith(f"orderItemInfo_{order_no}_"))
+    lines = tuple(
+        _line(path, order_no, key.split("_")[2], platform, component["fields"]["item"], component)
+        for key, component in page.items()
+        if key.startswith(f"orderItemInfo_{order_no}_")
+    )
     if not lines:
         raise ValueError(f"{where}没有商品")
     return TaobaoOrder(
-        order_no=order_no, ordered_at=shop["createTime"], status=shop["tradeTitle"], shop=_text(shop["shopName"]),
-        paid=_money(where, "实付金额", pay["actualFee"]["value"]), freight=_money(where, "运费", pay["pcPostFee"]["value"]), lines=lines,
-        courier=packages[0].get("cpName") or "", tracking_no=packages[0].get("mailNo") or "",
-        platform=platform, link=link,
-        total=_yuan(pay.get("totalFee")), discount=_yuan(pay.get("discountFee")),
+        order_no=order_no,
+        ordered_at=shop["createTime"],
+        status=shop["tradeTitle"],
+        shop=_text(shop["shopName"]),
+        paid=_money(where, "实付金额", pay["actualFee"]["value"]),
+        freight=_money(where, "运费", pay["pcPostFee"]["value"]),
+        lines=lines,
+        courier=packages[0].get("cpName") or "",
+        tracking_no=packages[0].get("mailNo") or "",
+        platform=platform,
+        link=link,
+        total=_yuan(pay.get("totalFee")),
+        discount=_yuan(pay.get("discountFee")),
     )
 
 
@@ -150,9 +168,17 @@ def _line(path: Path, order_no: str, sub_order_no: str, platform: str, item: dic
     # 天猫的商品在返回中也写 item.taobao.com
     link = item["itemUrl"].replace("item.taobao.com", ITEM_HOSTS[platform]) + (f"&skuId={sku[1]}" if sku else "")
     return TaobaoLine(
-        item_id=item_id, style=_text(item.get("skuText")), title=_text(item["title"]), link=link, quantity=int(item["quantity"]),
+        item_id=item_id,
+        style=_text(item.get("skuText")),
+        title=_text(item["title"]),
+        link=link,
+        quantity=int(item["quantity"]),
         price=_money(where, "商品金额", prices.get("actualTotalFee") or prices["promotion"]),
-        sku_id=sku[1] if sku else "", sub_order_no=sub_order_no, list_price=_yuan({"value": prices["promotion"]}), refund=item.get("refundStatus") or "")
+        sku_id=sku[1] if sku else "",
+        sub_order_no=sub_order_no,
+        list_price=_yuan({"value": prices["promotion"]}),
+        refund=item.get("refundStatus") or "",
+    )
 
 
 def _yuan(fee: dict | None) -> str:

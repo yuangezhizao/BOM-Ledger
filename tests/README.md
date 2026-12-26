@@ -19,7 +19,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - 取令牌要带唯一的 `name`：不带时只有第一次返回令牌，之后返回 `["Token is not newly created."]`。
 - Cursor Cloud Agent 中实例已自动运行，地址同上（根目录的 `AGENTS.md`）；自建实例时 Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络可能不通（PR1 plan 附录 A.3）。
 - 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
-- 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中。
+- 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中；其中的 ruff 用于格式化与 Lint，不参与测试。
 
 ## 2. 目录与分类
 

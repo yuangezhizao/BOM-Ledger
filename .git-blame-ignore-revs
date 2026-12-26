@@ -1,0 +1,7 @@
+# 只改格式的提交，git blame 跳过它们（docs/superpowers/specs/2026-12-26-ruff-format-design.md §3.2）。
+# GitHub 自动读取；本机运行一次：git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# 整理导入顺序（ruff check --select I --fix）
+112ac56c423bcb2ec7c105bad079320e01e38056
+# 格式化全部 Python 代码（ruff format）
+15a4a264410e21cd071bc918b2426bb65db2e0e8

@@ -19,7 +19,18 @@ def received(client, basics, make_order_file):
     keep_depleted_stock(client)
     run = uuid.uuid4().int % 10**9
     order_no, c_code = f"SO-B{run}", f"C96{run:09d}1"
-    row = (order_no, "已发货", c_code, "HRE(芯声)", "贴片电容(MLCC)", "220nF ±10% 10V 编带", "CGA0402X5R224K100GT", "0402", 100, 0.01)
+    row = (
+        order_no,
+        "已发货",
+        c_code,
+        "HRE(芯声)",
+        "贴片电容(MLCC)",
+        "220nF ±10% 10V 编带",
+        "CGA0402X5R224K100GT",
+        "0402",
+        100,
+        0.01,
+    )
     sync_orders(client, basics, read_order_file(make_order_file("bag.xlsx", row)))
     po = client.find_one("order/po/", "supplier_reference", order_no, supplier=basics.lcsc)
     [item] = client.list("stock/", purchase_order=po["pk"])
@@ -32,7 +43,10 @@ def scan(client, data):
 
 def test_lcsc_bag_opens_its_stock_item(client, received):
     order_no, c_code, _, item = received
-    result = scan(client, f"{{pbn:PICK0000000001,on:{order_no},pc:{c_code},pm:CGA0402X5R224K100GT,qty:100,mc:null,cc:1,pdi:1,hp:12,wc:JS}}")
+    result = scan(
+        client,
+        f"{{pbn:PICK0000000001,on:{order_no},pc:{c_code},pm:CGA0402X5R224K100GT,qty:100,mc:null,cc:1,pdi:1,hp:12,wc:JS}}",
+    )
     assert result["plugin"] == "BomLedgerBarcodes"
     assert result["stockitem"]["pk"] == item["pk"]
 

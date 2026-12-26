@@ -47,7 +47,7 @@ jobs:
           python3 --version
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check --quiet -e ".[dev]"
-          .venv/bin/pip list --disable-pip-version-check | grep -iE '^(bom-ledger|inventree|click|openpyxl|xlrd|requests|qrcode|pillow|pytest|xlwt) '
+          .venv/bin/pip list --disable-pip-version-check | grep -iE '^(bom-ledger|inventree|click|openpyxl|xlrd|requests|qrcode|pillow|pytest|xlwt|ruff) '
 
       - name: 🗄️ 起一次性 InvenTree
         shell: bash
@@ -345,6 +345,42 @@ jobs:
           mapfile -d '' files < <(git ls-files -z -- '*.sh')
           printf '%s\n' "${files[@]}"
           shellcheck -x -P SCRIPTDIR "${files[@]}"
+
+  ruff:
+    name: 🎨 Python 格式与 Lint
+    # 只检查，不改文件、不提交；不通过时在本机运行根 AGENTS.md「开发与测试」中的命令后再推送（docs/superpowers/specs/2026-12-26-ruff-format-design.md Q7）
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: 📤 检出
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🧰 安装 ruff
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 版本只在 pyproject.toml 的 dev 依赖中维护；不是 ruff==X.Y.Z（如缺失、>= 或 0.17.*）时在这里失败，不会装到与本机不同的版本
+          req=$(python3 -c 'import re, tomllib; print(next(d for d in tomllib.load(open("pyproject.toml", "rb"))["project"]["optional-dependencies"]["dev"] if re.fullmatch(r"ruff==\d+\.\d+\.\d+", d)))')
+          python3 -m venv "${RUNNER_TEMP}/ruff"
+          "${RUNNER_TEMP}/ruff/bin/pip" install --disable-pip-version-check --quiet "${req}"
+
+      - name: 🎨 检查 Lint 与格式
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruff="${RUNNER_TEMP}/ruff/bin/ruff"
+          "${ruff}" --version
+          # 两项都运行完再判断，一次看到全部问题；github 格式会在 PR 的改动处显示注解
+          rc=0
+          "${ruff}" check --output-format github . || rc=1
+          "${ruff}" format --check --output-format github . || rc=1
+          [ "${rc}" = 0 ] || echo "::error::在本机运行 .venv/bin/ruff check --fix . && .venv/bin/ruff format . 后再推送"
+          exit "${rc}"
 
   doc-check:
     name: 📝 文档检查

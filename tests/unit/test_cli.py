@@ -65,20 +65,31 @@ class FakeLocations:
 
     def list(self, path, **params):
         assert path == "stock/location/"
-        return [loc for loc in self.locations
-                if all(loc.get(key) == value for key, value in params.items() if key in ("name", "parent"))]
+        return [
+            loc
+            for loc in self.locations
+            if all(loc.get(key) == value for key, value in params.items() if key in ("name", "parent"))
+        ]
 
 
 def cabinet_locations(extra=()):
     from bom_ledger.setup_data import drawer_specs
-    locations = [{"pk": 1, "name": "元件柜", "parent": None}, {"pk": 2, "name": "A", "parent": 1}, {"pk": 3, "name": "B", "parent": 1}]
+
+    locations = [
+        {"pk": 1, "name": "元件柜", "parent": None},
+        {"pk": 2, "name": "A", "parent": 1},
+        {"pk": 3, "name": "B", "parent": 1},
+    ]
     for i, (cabinet, name, description) in enumerate(drawer_specs()):
-        locations.append({"pk": 100 + i, "name": name, "parent": 2 if cabinet == "A" else 3, "description": description})
+        locations.append(
+            {"pk": 100 + i, "name": name, "parent": 2 if cabinet == "A" else 3, "description": description}
+        )
     return locations + list(extra)
 
 
 def test_drawer_labels_cover_every_drawer():
     from bom_ledger.cli import _drawer_labels
+
     groups = _drawer_labels(FakeLocations(cabinet_locations()))
     assert {k: len(v) for k, v in groups.items()} == {"A-L": 18, "A-R": 9, "B-L": 9, "B-R": 9}
     assert groups["A-L"][0].pk == 100
@@ -87,14 +98,18 @@ def test_drawer_labels_cover_every_drawer():
 def test_drawer_labels_refuse_a_duplicate_drawer_name():
     """B 柜下误建了一个 A-L01：批量打印不能静默选中其中一个，否则标签会指向错误的库位。"""
     import pytest
+
     from bom_ledger.cli import _drawer_labels
+
     with pytest.raises(ValueError, match="2 个名为 A-L01"):
         _drawer_labels(FakeLocations(cabinet_locations([{"pk": 999, "name": "A-L01", "parent": 3}])))
 
 
 def test_drawer_labels_refuse_a_moved_drawer():
     import pytest
+
     from bom_ledger.cli import _drawer_labels
+
     for parent in (101, 3):  # A-L01 被 App 挪到了 A-L02 下，或被挪到 B 柜下
         locations = cabinet_locations()
         locations[3]["parent"] = parent
@@ -105,7 +120,9 @@ def test_drawer_labels_refuse_a_moved_drawer():
 def test_drawer_labels_refuse_a_missing_cabinet():
     """A 柜被删、抽屉落到顶层时，抽屉的 parent 与「不存在的柜」都是 None，也要报错。"""
     import pytest
+
     from bom_ledger.cli import _drawer_labels
+
     locations = [loc for loc in cabinet_locations() if loc["name"] != "A"]
     for loc in locations:
         if loc["parent"] == 2:
@@ -128,9 +145,14 @@ def test_taobao_commands_read_files_without_inventree(tmp_path, monkeypatch):
     result = CliRunner().invoke(main, ["match-taobao", str(export), "--map", str(table)])
     assert (result.exit_code, result.output) == (0, "商品 1 种，新增 1，还没核对完 1\n")
     write_map(table, [row | {"处理": "入账", "编号": "C81"} for row in read_map(table)])
-    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "1", "--out", str(tmp_path / "taobao")])
+    result = CliRunner().invoke(
+        main, ["archive-taobao", str(export), "--map", str(table), "--account", "1", "--out", str(tmp_path / "taobao")]
+    )
     assert (result.exit_code, result.output) == (0, "已归档订单 1，新写入 1，已存在且相同 0\n")
-    result = CliRunner().invoke(main, ["archive-taobao", str(export), "--map", str(table), "--account", "昵称", "--out", str(tmp_path / "taobao")])
+    result = CliRunner().invoke(
+        main,
+        ["archive-taobao", str(export), "--map", str(table), "--account", "昵称", "--out", str(tmp_path / "taobao")],
+    )
     assert result.exit_code == 2
 
 
@@ -139,20 +161,29 @@ def test_import_taobao_reports_unchecked_products(tmp_path, monkeypatch):
     update_map(tmp_path / "map.csv", read_hars([export]), lambda word: [])
     monkeypatch.setattr(cli, "_client", FakeInvenTree)
     monkeypatch.setattr(cli, "ensure_basics", lambda client: BASICS)
-    result = CliRunner().invoke(main, ["import-taobao", str(export), "--map", str(tmp_path / "map.csv"), "--account", "账号甲"])
+    result = CliRunner().invoke(
+        main, ["import-taobao", str(export), "--map", str(tmp_path / "map.csv"), "--account", "账号甲"]
+    )
     assert result.exit_code == 0
     assert "没有导入 1 单：其中 2 种商品在对应表中还没核对完" in result.output
     assert "在途采购单" not in result.output
 
 
 def test_import_taobao_reports_changed_orders_only_when_there_are_some(tmp_path, monkeypatch):
-    export, table = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲")], "1.00")), tmp_path / "map.csv"
+    export, table = (
+        write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲")], "1.00")),
+        tmp_path / "map.csv",
+    )
     update_map(table, read_hars([export]), lambda word: [])
     monkeypatch.setattr(cli, "_client", lambda: None)
     monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
     outputs = []
     for changed in (0, 2):
         monkeypatch.setattr(cli, "sync_taobao", lambda *args, changed=changed: TaobaoSyncResult(orders_changed=changed))
-        outputs.append(CliRunner().invoke(main, ["import-taobao", str(export), "--map", str(table), "--account", "账号甲"]).output.splitlines())
+        outputs.append(
+            CliRunner()
+            .invoke(main, ["import-taobao", str(export), "--map", str(table), "--account", "账号甲"])
+            .output.splitlines()
+        )
     assert [len(lines) for lines in outputs] == [1, 2]
     assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出和对应表一致"

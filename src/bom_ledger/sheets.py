@@ -14,7 +14,7 @@ def read_rows(path: Path) -> list[list]:
         if exc.errno is not None:
             raise
         raise ValueError(f"{path}：不是有效的 .xls 或 .xlsx 文件（{exc}）") from None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         # xlrd 与 openpyxl 读损坏文件时抛出的异常类型很多（IndexError、struct.error、zlib.error、KeyError 等），无法逐个列举。
         raise ValueError(f"{path}：不是有效的 .xls 或 .xlsx 文件（{type(exc).__name__}: {exc}）") from None
 

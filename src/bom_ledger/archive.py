@@ -8,8 +8,29 @@ from pathlib import Path
 from bom_ledger.lcsc_orders import CANCELLED, FREIGHT_NAME, OrderLine
 
 # 列名与对账单相同，便于逐列对照；不含收货人、快递单号、发票号、开票时间（spec 2026-12-21 §3.5、Q6）。
-ITEM_COLUMNS = ["商品编号", "品牌", "商品类型", "商品名称", "商品型号", "封装格式", "订购数量", "商品单位", "单价（人民币含税）", "小计金额（人民币含税）"]
-ORDER_COLUMNS = ["订单编号", "订单状态", "下单时间", "发货日期", "快递公司", "签收日期", "bom标识", "商品合计金额", FREIGHT_NAME]
+ITEM_COLUMNS = [
+    "商品编号",
+    "品牌",
+    "商品类型",
+    "商品名称",
+    "商品型号",
+    "封装格式",
+    "订购数量",
+    "商品单位",
+    "单价（人民币含税）",
+    "小计金额（人民币含税）",
+]
+ORDER_COLUMNS = [
+    "订单编号",
+    "订单状态",
+    "下单时间",
+    "发货日期",
+    "快递公司",
+    "签收日期",
+    "bom标识",
+    "商品合计金额",
+    FREIGHT_NAME,
+]
 INDEX_NAME = "orders.csv"
 ORDERS_DIR = "orders"
 
@@ -77,13 +98,33 @@ def archive_orders(lines: list[OrderLine], out: Path) -> ArchiveResult:
     for order_no, order_lines in sorted(_signed_orders(lines).items()):
         if "/" in order_no or "\\" in order_no or order_no.startswith("."):
             raise ValueError(f"订单编号 {order_no} 不能用作文件名")
-        items = [[
-            line.c_code, line.brand, line.category, line.name, line.model, line.package, str(line.quantity), line.unit,
-            amount_text(line.unit_price), amount_text(_subtotal(line)),
-        ] for line in order_lines]
+        items = [
+            [
+                line.c_code,
+                line.brand,
+                line.category,
+                line.name,
+                line.model,
+                line.package,
+                str(line.quantity),
+                line.unit,
+                amount_text(line.unit_price),
+                amount_text(_subtotal(line)),
+            ]
+            for line in order_lines
+        ]
         lead = order_lines[0]
-        summary = [order_no, lead.status, lead.ordered_at, lead.shipped_at, lead.courier, lead.received_at or "", lead.bom_tag,
-                   amount_text(sum((_subtotal(line) for line in order_lines), Decimal(0))), amount_text(lead.freight)]
+        summary = [
+            order_no,
+            lead.status,
+            lead.ordered_at,
+            lead.shipped_at,
+            lead.courier,
+            lead.received_at or "",
+            lead.bom_tag,
+            amount_text(sum((_subtotal(line) for line in order_lines), Decimal(0))),
+            amount_text(lead.freight),
+        ]
         path = out / ORDERS_DIR / f"{order_no}.csv"
         content = csv_text([ITEM_COLUMNS, *items])
         if path.exists():
