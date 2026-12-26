@@ -67,5 +67,5 @@ export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/a
   - 提交前查看两个 `*.cursor.co-author` 文件中的 `CO_AUTHORS`：用 pi 时清空，在 Cursor 中不是该地址就改成它。Cursor 会在 Run 中途重新生成这两个文件，每次提交前都要查看。
   - 不要用 `--no-verify`（`pre-commit` 做密钥扫描）；推送前用 `git log --format=%B origin/dev..HEAD | grep -i co-authored-by` 确认符合上面的约定。
 - **保留作者时间**：rebase（含 fixup、reword）和 `--amend` 都要保留 author time，committer time 可以变化。不要用 `--reset-author`、`--ignore-date`、`--date`，也不用 `--committer-date-is-author-date`。
-- **PR 与 GitHub 账户**：推送可以使用 Cloud Agent 自带的 `cursor` 账户凭据，创建、更新 PR 用其自带的 PR 管理工具。`gh`（`cursor` 账户）的写操作会返回 HTTP 403 `Resource not accessible by integration`，需要时请作者 `gh auth login` 登录本人账户，登录随时可能被环境刷新覆盖。
+- **PR 与 GitHub 账户**：git 操作默认用自带的 `cursor` 凭据，即直接 `git push origin`。只有它不可用（过期，或 `gh` 返回 403 `Resource not accessible by integration`）和评论 PR 时，才用作者账户（`gh auth token --user yuangezhizao`）；没有登录时请作者 `gh auth login`，登录随时可能被环境刷新覆盖。创建、更新 PR 用 Cursor 的 PR 管理工具，没有时用作者账户。
 - **打码**：`git remote -v`、push 报错可能显示带令牌的地址，输出前要先打码。
