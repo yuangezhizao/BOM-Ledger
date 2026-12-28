@@ -13,12 +13,13 @@
 | `bom-ledger match-taobao <文件…> --map <对应表>` | 一个或多个淘宝订单的 `.har`；`--map` 不存在时新建；`--cache` 为查询缓存，默认 `~/.cache/bom-ledger/eda.json` | 更新「淘宝商品 → 编号」的对应表，不连接 InvenTree |
 | `bom-ledger import-taobao <文件…> --map <对应表> --account <账号>` | `--account` 写进采购单参数「淘宝账号」 | 按对应表导入一个淘宝账号的订单 |
 | `bom-ledger archive-taobao <文件…> --map <对应表> --account <编号> --out <目录>` | `--account` 只接受数字，归档是公开的，不写昵称 | 把核对完的淘宝订单写成 CSV，不连接 InvenTree |
+| `bom-ledger import-images --images <目录> [HAR…]` | `--images` 为图片目录；HAR 可省 | 给没有图的零件补上立创与淘宝的商品图，见 §10 |
 | `bom-ledger accounts --user <用户名> [--new-token]` | `--user` 为自己的账号；`--new-token` 再生成一个导入用的令牌 | 建两个账号并授权，见 §9 |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`accounts`、`import-orders`、`import-taobao` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
+`setup`、`accounts`、`import-orders`、`import-taobao`、`import-images` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令与 `match-taobao` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌。`setup` 与 `accounts` 用超级管理员的，导入用 `bom-ledger` 的，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -90,3 +91,16 @@
 - `--user` 不能填 `bom-ledger`：导入用的账号不能是超级管理员。
 - 新建的 `--user` 账号没有密码，由 `admin` 登录网页设置。
 - 各账号的用途与权限见 `docs/deploy.md` §3。
+
+## 10. `import-images`
+
+`import-images` 给没有图的零件上传商品图，用 `bom-ledger` 的令牌运行，可重复执行，不改已有的图。
+
+- 输出 `上传图片 N，没有图 N，没取到 N`；后两项不为 0 时各另起一行列出编号。
+  - 没有图：立创与淘宝都没有，可以在 App 中补拍。
+  - 没取到：网站暂时连不上，再运行一次即可。
+- 图片目录中的 `lcsc/images/` 存立创的图，`taobao/images/` 存淘宝的图与索引 `index.csv`；已有的不再下载，所以中断后再运行会接着做。图是店家与立创的，不要放进仓库。
+- 查询立创每秒最多一次，第一次给全部零件补图要一个多小时；进度每 50 个零件输出一次到 stderr。
+- 某个网站连续 5 个零件都没取到时，本次不再请求它。
+- 立创国内站查得太多会限流，命令会停下等两分钟再继续，不是卡住；等三次仍不行时，剩下的算作没取到。
+- 立创的图优先用国内站的，文件名以 `_szlcsc` 结尾；国际站的以 `_lcsc` 结尾，淘宝的以 `_taobao` 结尾；没有这些结尾的是自己传的图。

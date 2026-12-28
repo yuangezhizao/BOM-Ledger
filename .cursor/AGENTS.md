@@ -1,6 +1,6 @@
 # Cursor Cloud Agent 环境
 
-改 `.cursor/` 下的环境配置（`environment.json`、`Dockerfile`、`install.sh`、`start-inventree.sh`、`inventree-tailscale.sh`、`start.sh`）前读本文件。提交与 GitHub 操作的约定在根 [`AGENTS.md`](../AGENTS.md) 的「Cursor Cloud specific instructions」。
+改 `.cursor/` 下的环境配置（`environment.json`、`Dockerfile`、`install.sh`、`start-inventree.sh`、`inventree-tailscale.sh`、`start.sh`），或使用持久存储、作者的 Chrome 前读本文件。提交与 GitHub 操作的约定在根 [`AGENTS.md`](../AGENTS.md) 的「Cursor Cloud specific instructions」。
 
 - **当前活动**：`.cursor/environment.json` → `.cursor/Dockerfile`（Dockerfile 模式，配置即代码）：自建 `ubuntu:24.04`，apt 安装 Python、检查工具与通用 / 诊断 CLI，再装 Docker 与 Tailscale、写 sudoers，末尾 `USER ubuntu`。取舍见 spec [`2026-12-14-bom-ledger-cloudagent-env-design.md`](../docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md) §3.2、Q1。仓库根目录的 `Dockerfile` 是 bom-ledger 的运行镜像，不属于本环境。
 - **构建上下文**：`build.context` 为 `..`，即仓库根目录，根目录 `.dockerignore` 的白名单同样生效；本 Dockerfile 不 `COPY` 任何文件，不受影响。
@@ -12,5 +12,10 @@
 - **用户与远程接入**：默认用户 `ubuntu`（免密 sudo，在 `docker` 组）。`start` 先运行 `start-inventree.sh`，再以 `;` 运行 `start.sh`；后者以 kernel 模式拉起 Tailscale 与 sshd，节点名 `cursor-agent-for-bom-ledger-<bcId 去掉 bc- 后的第一段>`，需要用户级 Secrets `TAILSCALE_AUTHKEY`、`SSH_AUTHORIZED_KEYS`（与另外 6 个仓共用；缺失时 `start.sh` 失败，InvenTree 不受影响）。`start-user.status` 只反映 `start.sh`；两个脚本成功时都打印 `…: complete`，以 `/tmp/cursor/start-user/start-user.log` 为准。
 - **从 tailnet 打开一次性实例**：`inventree-tailscale.sh` 写 `docker-compose.override.yml`，让代理接受任意主机名、server 信任这些地址：`start-inventree.sh` 在 `compose up` 前写入 `localhost` 与 `*.ts.net`，`start.sh` 末尾再加本机的 Tailscale IP 与短名并重建 server（约 8 秒，失败只警告）。之后 `http://<IP>`、`http://<短名>`、`http://<短名>.<tailnet>.ts.net` 都能登录 `admin` / `dev-admin-pass`；不在其中的主机名，网页返回 500「INVE-E7」（[spec](../docs/superpowers/specs/2026-12-21-lcsc-order-fields-design.md) §2.9、§3.6）。CI 与 README「开发」不运行它。
 - **规则缓存**：Cursor Cloud 注入的 `AGENTS.md` 取自 Environment Build 时写入的 `/opt/cursor/.exec-daemon/request-context-cache.json`，Run 启动后切换分支或修改文件都不会更新；改了 `AGENTS.md` 要等新的 Environment Build 完成，新开的 Run 才会用上；验证改动时用不读该缓存的客户端（如 Codex），或用 `trigger-environment-build` 的 `refs` 从分支做草稿 Build（不激活），再用 `Task` 的 `machine.environment_build_id` 在其上起新 Agent（见「验证」）。
+- **持久存储 `/cursor/stores`**：
+  - 凭据失效时，目录列出来是空的、写入失败，文件其实都在；`/tmp/agent-store-fuse.log` 中有 `permission_denied`，2026-12-27 遇到时几分钟后自行恢复。不要当作文件丢失，也不要重新生成其中的文件。
+  - 平时很慢：改名约每秒 1 个文件，读小文件约 0.5 秒。批量处理放后台并输出进度；读取可以并行，写入与改名并行会报 `Resource temporarily unavailable`。
+- **作者的 Chrome**（调试端口 `127.0.0.1:9399`）：用 `/json/new?<网址>` 打开时，网址中已编码的参数会被解码，OAuth 授权页因此报 `invalid_client`。先用 `/json/new?about:blank` 开空白页，再经 WebSocket 调 `Page.navigate`。
+- **后台运行 `pi mcp login`**：标准输入关闭时它会立即退出，要保持打开，如 `sleep 86400 | pi mcp login <名称> --timeout 86400`。
 - **验证**：改了 Dockerfile 先在本仓根目录 `docker build --check -f .cursor/Dockerfile .` 并构建；改了任何环境文件都推送分支后做草稿 Build，再在其上起新 Agent 核对 `docker compose ps` 与全部测试（命令见 [PR2 plan](../docs/superpowers/plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.2）。草稿 Build 不影响其他 Agent。新 Agent 的 `start` 取自 saved environment 而不是草稿 Build：location 指向 `.cursor/environment.json` 之后，核对 `/tmp/cursor/start-user/start-user.log` 中的两个 `complete`；指向之前，或分支改了 `start` 时，要在新 Agent 中逐字手动运行分支上 `environment.json` 的 `start` 命令。
 - **CI**：见 [`.github/AGENTS.md`](../.github/AGENTS.md)。CI 不用本 Dockerfile 的镜像，job 都在 runner 上运行；`cloud-env-image.yml` 在改了 `.cursor/Dockerfile` 时与每月构建它一次、不推送，只证明它能构建，不能代替草稿 Build。CI 的 `test` 与 `install.sh` 共用 `scripts/inventree-dev.sh`。

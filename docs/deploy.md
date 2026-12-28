@@ -48,7 +48,7 @@ docker compose up -d
 | --- | --- | --- |
 | `admin`（`invoke superuser` 建的管理员） | 第一次运行 `setup` 与 `accounts` | 超级管理员 |
 | 自己的账号 | App 与网页中的全部操作，含运维 | 超级管理员 |
-| `bom-ledger` | `import-orders`、`import-taobao` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
+| `bom-ledger` | `import-orders`、`import-taobao`、`import-images` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
 
 SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `admin` 的令牌，不要从外部经公网发送用户名与密码：
 
@@ -64,7 +64,7 @@ curl -s -u <管理员用户名> "http://localhost:<端口>/api/user/token/?name=
 
 ## 4. 备份与恢复
 
-`scripts/inventree-backup.sh` 把实例的数据库与上传文件备份到 rclone 的目标，保留 30 天；做法与跳过的规则见脚本开头的注释。rclone 要 1.59 以上（Ubuntu 24.04 自带的 1.60.1 连 R2 会先报 501，用[官方二进制](https://rclone.org/install/)），远端写在 `~/.config/rclone/rclone.conf`，权限 600。
+`scripts/inventree-backup.sh` 把实例的数据库与上传文件备份到 rclone 的目标；做法见脚本开头的注释。rclone 要 1.59 以上（Ubuntu 24.04 自带的 1.60.1 连 R2 会先报 501，用[官方二进制](https://rclone.org/install/)），远端写在 `~/.config/rclone/rclone.conf`，权限 600。
 
 ```bash
 bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/inventree
@@ -72,8 +72,15 @@ bash scripts/inventree-backup.sh --force ~/inventree r2:<桶>/bom-ledger/backup/
 17 * * * * cd <本仓库> && PATH=/usr/local/bin:/usr/bin:/bin bash scripts/inventree-backup.sh ~/inventree r2:<桶>/bom-ledger/backup/inventree >> ~/inventree-backup.log 2>&1
 ```
 
-- 不带 `--force` 时，目标中 6 小时内已有备份就跳过；盘完一批料后带 `--force` 手动运行一次。
-- 恢复：把要用的 `InvenTree-db-*.psql.bin.gz` 与 `InvenTree-media-*.tar.gz` 复制回数据目录的 `backup/`（该目录属于容器中的 root，宿主机上要 `sudo`），再 `docker compose run --rm inventree-server invoke restore`，默认取最新的一份；指定文件用 `--db-file`、`--media-file`。恢复前先停掉 server 与 worker。
+- 每次运行先比较数据库的内容，与上次备份时相同就跳过，只补上目标中缺少的图片；后台任务、登录会话与汇率的变化不算。`--force` 不比较，立即备份。
+- 重要的时刻（如导入完成、盘完一批料）把 `--force` 换成 `--keep`：立即备份，另存一份到目标的 `keep/`，永不自动删除。
+- 数据库备份保留 30 天，最近的 10 份不论多久都保留。图片等上传文件在目标的 `media/` 中只有一份，每次只传新增与改动的；在 InvenTree 中删去的图仍留在那里。
+- 升级 InvenTree 后，没有人操作却每小时都备份：多半是新增了会自己变的表。取两份相邻的备份，各用 `gunzip -c <备份> | pg_restore -a -f <文件>` 导出成文本（`pg_restore` 不能直接读 `.gz`，主机上没有时在 `inventree-db` 容器中运行），按 `COPY` 段把行排序后逐表比较，再把找出的表加进脚本的排除项。
+- 恢复：
+  1. 停掉 server 与 worker：`docker compose stop inventree-server inventree-worker`。
+  2. 把目标的 `media/` 复制到数据目录的 `media/`，把要用的 `InvenTree-db-*.psql.bin.gz` 与同名的 `.metadata` 复制到数据目录的 `backup/`。这两个目录属于容器中的 root，宿主机上要 `sudo`。
+  3. `docker compose run --rm inventree-server invoke restore --skip-media --db-file <文件名>`。不给 `--db-file` 时取最新的一份。
+  4. `docker compose up -d`，再 `docker compose restart inventree-proxy`：`media/` 目录重建过时，不重启它，图片会报 404。
 
 ## 5. 运行镜像
 

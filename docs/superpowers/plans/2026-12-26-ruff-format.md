@@ -10,7 +10,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-26-ruff-format-design.md`](../specs/2026-12-26-ruff-format-design.md)（下称 spec）
 
-**状态：** 已实施，PR 已改为 ready、未合并；Task 1–8 已完成，验证见 §4，合并前审查见 §5。已完成的 Task 只留落地指针。
+**状态：** 已合并（PR #9，合并提交 `1bc750b`）；Task 1–8 已完成，验证见 §4，合并前审查见 §5。已完成的 Task 只留落地指针。
 
 ---
 

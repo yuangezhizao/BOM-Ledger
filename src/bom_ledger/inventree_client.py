@@ -72,6 +72,13 @@ class Client:
             raise InvenTreeError(f"PATCH {path} 失败")
         return result
 
+    def upload(self, path: str, field: str, name: str, content: bytes) -> dict:
+        """把文件写进对象的一个字段，如零件的图片；name 是存在 InvenTree 中的文件名。"""
+        result = self._call("patch", path, {}, files={field: (name, content)})
+        if result is None:
+            raise InvenTreeError(f"PATCH {path} 失败")
+        return result
+
     def delete(self, path: str) -> None:
         # 官方库的 delete 在非 204 时只记日志，返回响应；没有响应时返回 None。
         response = self._call("delete", path)

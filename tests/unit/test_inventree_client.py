@@ -40,9 +40,10 @@ class FailingApi:
         lambda c: c.get("part/1/"),
         lambda c: c.post("part/", {"name": ""}),
         lambda c: c.patch("part/1/", {"name": ""}),
+        lambda c: c.upload("part/1/", "image", "C1.jpg", b"x"),
         lambda c: c.delete("part/1/"),
     ],
-    ids=["list", "get", "post", "patch", "delete"],
+    ids=["list", "get", "post", "patch", "upload", "delete"],
 )
 def test_http_error_does_not_leak_token(call):
     with pytest.raises(InvenTreeError) as info:
@@ -118,6 +119,14 @@ class NoneApi:
     def get(self, url, **kwargs):
         return None
 
+    def patch(self, url, data, **kwargs):
+        return None
+
+
+def test_upload_without_a_decoded_response_raises():
+    with pytest.raises(InvenTreeError, match="PATCH part/1/"):
+        Client(NoneApi()).upload("part/1/", "image", "C1.jpg", b"x")
+
 
 @pytest.mark.parametrize("call", [lambda c: c.get("part/1/"), lambda c: c.list("part/")], ids=["get", "list"])
 def test_get_without_a_decoded_response_raises(call):
@@ -180,3 +189,15 @@ def test_delete_returns_on_204():
             return type("R", (), {"status_code": 204})()
 
     assert Client(Api()).delete("order/po-extra-line/1/") is None
+
+
+def test_upload_sends_the_file_under_the_given_name():
+    class Api:
+        def patch(self, url, data, **kwargs):
+            return {"url": url, "data": data, **kwargs}
+
+    assert Client(Api()).upload("part/1/", "image", "C1.jpg", b"x") == {
+        "url": "part/1/",
+        "data": {},
+        "files": {"image": ("C1.jpg", b"x")},
+    }

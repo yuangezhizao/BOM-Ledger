@@ -57,6 +57,20 @@ def test_read_har(tmp_path, jsonp):
 
 
 @pytest.mark.parametrize(
+    ("pic", "expected"),
+    [
+        ("//img.alicdn.com/i/A_!!1.jpg_200x200.jpg", "https://img.alicdn.com/i/A_!!1.jpg"),
+        ("https://gsnapshot.alicdn.com/i/A.jpg?time=1", "https://gsnapshot.alicdn.com/i/A.jpg?time=1"),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_picture_is_the_original(tmp_path, pic, expected):
+    path = write_har(tmp_path / "a.har", order("1", "交易成功", [item("甲", pic=pic)], "1.00"))
+    assert read_har(path)[0].lines[0].picture == expected
+
+
+@pytest.mark.parametrize(
     ("statuses", "expected"),
     [
         (("交易成功", "卖家已发货"), "交易成功"),

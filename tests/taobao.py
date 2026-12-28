@@ -7,7 +7,16 @@ _sub_orders = itertools.count(9001)
 
 
 def item(
-    title, style="", quantity=1, price="1.00", item_id="900000000001", list_price="2.00", sku="", sub="", refund=""
+    title,
+    style="",
+    quantity=1,
+    price="1.00",
+    item_id="900000000001",
+    list_price="2.00",
+    sku="",
+    sub="",
+    refund="",
+    pic="",
 ):
     """一行商品；有款式而没有 sku 时没有「加入购物车」，与已下架的商品相同。"""
     # skuId 在「加入购物车」的参数里，是一段 JSON 文本
@@ -26,6 +35,7 @@ def item(
                 "quantity": str(quantity),
                 "priceInfo": {"actualTotalFee": f"￥{price}", "promotion": f"￥{list_price}"},
                 "refundStatus": refund,
+                "pic": pic,
             }
         },
         "events": {"addBagAgain": [cart]} if sku or not style else {},

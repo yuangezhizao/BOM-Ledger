@@ -7,6 +7,8 @@ from bom_ledger.accounts import IMPORTER, ensure_accounts
 from bom_ledger.archive import archive_orders
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.eda_search import EdaSearch
+from bom_ledger.image_sources import LcscImages, TaobaoImages
+from bom_ledger.image_sync import sync_images
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.labels import Label, ascii_note, render
 from bom_ledger.lcsc_orders import read_order_files
@@ -168,6 +170,31 @@ def archive_taobao_command(files, map_path, account, out):
     """把一个账号交易成功且核对完的淘宝订单写进 CSV，只含入账的商品（不连接 InvenTree）。"""
     r = archive_taobao(read_hars(list(files)), read_map(map_path), str(account), out)
     click.echo(f"已归档订单 {r.written + r.unchanged}，新写入 {r.written}，已存在且相同 {r.unchanged}")
+
+
+def _show_progress(done: int, total: int) -> None:
+    if done % 50 == 0 or done == total:
+        click.echo(f"已处理 {done}/{total}", err=True)
+
+
+@main.command("import-images")
+@click.argument("files", nargs=-1, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--images",
+    required=True,
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="图片目录，下载的图存在其中的 lcsc/images/ 与 taobao/images/；不要放进仓库。",
+)
+def import_images(files, images):
+    """给没有图的零件补上立创与淘宝的商品图，不改已有的图（可重复执行）；给出淘宝订单的 HAR 时，也下载新商品的图。"""
+    lines = [line for order in read_hars(list(files)) for line in order.lines]
+    sources = LcscImages(images / "lcsc/images"), TaobaoImages(images / "taobao/images", lines)
+    r = sync_images(_client(), *sources, _show_progress)
+    click.echo(f"上传图片 {r.uploaded}，没有图 {len(r.missing)}，没取到 {len(r.failed)}")
+    if r.missing:
+        click.echo(f"没有图，可以在 App 中补拍：{'、'.join(r.missing)}")
+    if r.failed:
+        click.echo(f"没取到，再运行一次：{'、'.join(r.failed)}")
 
 
 def _label(loc: dict) -> Label:

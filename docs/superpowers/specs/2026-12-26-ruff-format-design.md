@@ -1,7 +1,7 @@
 # BOM-Ledger — 代码格式化与基础 Lint 设计规格
 
 - **日期**：2026-12-26
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q7 均已定；验证见 plan §4，合并前审查见 plan §5
+- **状态**：已合并（PR #9，合并提交 `1bc750b`）；Q1–Q7 均已定；验证见 plan §4，合并前审查见 plan §5
 - **分支**：`pi/ruff-format`，起点 `origin/dev` `ee67260`（PR [#8](https://github.com/yuangezhizao/BOM-Ledger/pull/8) 合入），PR [#9](https://github.com/yuangezhizao/BOM-Ledger/pull/9)
 - **范围来源**：作者 2026-12-26 要求先做代码格式化与基础 Lint，重构另开 PR
 - **关联计划**：[`../plans/2026-12-26-ruff-format.md`](../plans/2026-12-26-ruff-format.md)
