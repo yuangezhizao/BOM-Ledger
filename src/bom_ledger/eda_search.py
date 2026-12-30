@@ -1,4 +1,4 @@
-"""按型号查嘉立创EDA 的商品搜索接口，得到立创的 C 编号（docs/superpowers/specs/2026-12-24-taobao-orders-design.md §2.4）。
+"""按型号查嘉立创 EDA 的商品搜索接口，得到立创的 C 编号（docs/superpowers/specs/2026-12-24-taobao-orders-design.md §2.4）。
 
 接口没有公开文档：每秒最多请求一次，结果缓存在本机。请求失败时不缓存，下次再查；连续失败 3 次后本次运行不再请求。
 """

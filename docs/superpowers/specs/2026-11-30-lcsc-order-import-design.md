@@ -21,7 +21,7 @@
 ```mermaid
 flowchart LR
     A[OSHWHub 选项目] --> B[Jira JTXZF 建任务]
-    B --> C[克隆工程<br/>嘉立创EDA 导出 BOM]
+    B --> C[克隆工程<br/>嘉立创 EDA 导出 BOM]
     C --> D[BOM Excel 存腾讯文档云文件夹]
     D --> E{立创商城搜已购订单<br/>判断是否已有}
     E -- 没买过 --> F[立创商城下单<br/>少量淘宝]
@@ -78,7 +78,7 @@ flowchart LR
 
 ### 2.2 立创订单数据
 
-- 立创商城订单数据目前只能从「我的订单」导出（Q4）。导出的订单明细 Excel 含 C 编号与数量，是批量入库最稳定的数据源；PartLab、嘉立创EDA 官方扩展 [eext-component-box](https://github.com/easyeda/eext-component-box) 也以它入库。
+- 立创商城订单数据目前只能从「我的订单」导出（Q4）。导出的订单明细 Excel 含 C 编号与数量，是批量入库最稳定的数据源；PartLab、嘉立创 EDA 官方扩展 [eext-component-box](https://github.com/easyeda/eext-component-box) 也以它入库。
 - 历史订单只能给出「累计买了多少」，不能给出「现在还剩多少」（Q2）。
 - 导出（会员中心 → 我的订单 → 导出物料明细）：
   - 单次导出的时间跨度不得超过 3 个月（超出时提示「系统只支持导出时间区间为三个月以内的订单数据」），全量历史按季度分段导出。
