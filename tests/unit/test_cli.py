@@ -10,7 +10,11 @@ from bom_ledger.taobao_orders import read_hars
 from bom_ledger.taobao_sync import TaobaoSyncResult
 from tests.conftest import bom_row
 from tests.taobao import item, order, write_har
+from tests.unit import test_bom_sync as bom
+from tests.unit.test_boards import write as write_index
 from tests.unit.test_orders_sync import BASICS, FakeInvenTree
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"x" + b"\x00\x00\x00\x00IEND\xaeB`\x82"
 
 
 def test_version():
@@ -245,3 +249,143 @@ def test_prepare_bom_without_inventree(tmp_path, make_bom, make_sheet, monkeypat
     ]
     again = CliRunner().invoke(main, ["prepare-bom", str(raw), "--out", str(out)])
     assert (again.exit_code, "已存在，不覆盖" in again.output) == (1, True)
+
+
+def import_bom(tmp_path, *files, accounts=("1=甲", "2=乙")):
+    index = write_index(tmp_path / "boards.csv")
+    options = [option for account in accounts for option in ("--account", account)]
+    return CliRunner().invoke(main, ["import-bom", *map(str, files), "--boards", str(index), *options])
+
+
+def test_import_bom_lists_what_to_buy(tmp_path, make_sheet, monkeypatch):
+    inv = bom.FakeInvenTree()
+    inv.part("C1", stock=10, ordering=3)
+    inv.part("C2", stock=100)
+    monkeypatch.setattr(cli, "_client", lambda: inv)
+    console = make_sheet(
+        [
+            bom_row(7, "1kΩ", "R1,R2", **{"Supplier Part": "C1"}, 选用="C1"),
+            bom_row(2, "按键", "K1,K2", **{"Supplier Part": "C9", "Manufacturer Part": "SKR"}, 备注="淘宝"),
+            bom_row(1, "锅仔片", "K3"),
+        ],
+        "P29-V1.3.1.xlsx",
+    )
+    lamp = make_sheet([bom_row(2, "LED", "D1,D2", **{"Supplier Part": "C2"})], "P0-灯.xlsx")
+    result = import_bom(tmp_path, console, lamp)
+    assert result.output.splitlines() == [
+        "P0-灯 | 雪花灯 | 241201：BOM 1 行，新增 1，改动 0，删去 0",
+        "已导入的料，现有库存够做 50 套",
+        "不缺料",
+        "",
+        "P29-V1.3.1 | 掌机 | 260131：BOM 1 行，新增 1，改动 0，删去 0",
+        "已导入的料，现有库存够做 1 套",
+        "按 5 套，缺 1 种：",
+        "  C1 1kΩ：需要 35，库存 10，在途 3，缺 22",
+        "还没有买过，每套要用：",
+        "  C9 SKR ×2（K1,K2），淘宝",
+        "没有编号，在整理表中补上再导入：",
+        "  锅仔片 ×1（K3）",
+    ]
+    assert [p["IPN"] for p in inv.rows["part/"][2:]] == ["P0-灯", "P29-V1.3.1"]
+
+
+def test_import_bom_uploads_pictures_named_after_the_board(tmp_path, make_sheet, monkeypatch):
+    inv = bom.FakeInvenTree()
+    inv.part("C2", stock=100)
+    monkeypatch.setattr(cli, "_client", lambda: inv)
+    pictures = tmp_path / "pictures"
+    pictures.mkdir()
+    for side in ("顶视图", "底视图"):
+        (pictures / f"P0-灯_241201_Y4_{side}.png").write_bytes(PNG)
+    sheets = [
+        make_sheet([bom_row(1, "LED", "D1", **{"Supplier Part": "C2"})], f"{n}.xlsx") for n in ("P0-灯", "P29-V1.3.1")
+    ]
+    result = import_bom(tmp_path, *sheets, "--images", pictures)
+    lamp, console = (line for line in result.output.split("\n\n"))
+    assert "已上传图片 3 张" in lamp
+    assert "没有找到图片：P29-V1.3.1_260131_Y35_顶视图.png、P29-V1.3.1_260131_Y35_底视图.png、" in console
+    again = import_bom(tmp_path, sheets[0], "--images", pictures)
+    assert "图片" not in again.output
+    inv.writes.clear()
+    for content in (PNG[:-1], PNG[1:]):
+        (pictures / "P29-V1.3.1_260601_Y4_底视图.png").write_bytes(content)
+        broken = import_bom(tmp_path, *sheets, "--images", pictures)
+        assert "P29-V1.3.1_260601_Y4_底视图.png：不是完整的 PNG 图片" in broken.output
+        assert (broken.exit_code, inv.writes) == (1, [])
+
+
+def test_import_bom_checks_everything_before_connecting(tmp_path, make_sheet, monkeypatch):
+    monkeypatch.delenv("INVENTREE_API_HOST", raising=False)
+    good = make_sheet([bom_row(1, "x", "R1")], "P0-灯.xlsx")
+    bad = make_sheet([bom_row(1, "x", "R1", 选用="富捷")], "P29-V1.3.1.xlsx")
+    unknown = make_sheet([bom_row(1, "x", "R1")], "P9-V1.xlsx")
+    twice = make_sheet([bom_row(1, "x", "R1")], "copy/P0-灯.xlsx")
+    for files, message in (
+        ((good, bad), "P29-V1.3.1.xlsx 第 2 行"),
+        ((good, unknown), "索引中没有编号为 P9-V1 的板"),
+        ((good, twice), "两份整理表都是 P0-灯"),
+        ((good,), "需要设置"),
+    ):
+        result = import_bom(tmp_path, *files)
+        assert (result.exit_code, message in result.output) == (1, True), result.output
+    result = import_bom(tmp_path, good, accounts=())
+    assert "没有给出账号 1 的收货人" in result.output
+
+
+def test_import_bom_lists_numbers_that_do_not_match(tmp_path, make_sheet, monkeypatch):
+    inv = bom.FakeInvenTree()
+    inv.part("C1", stock=50)
+    monkeypatch.setattr(cli, "_client", lambda: inv)
+    rows = [
+        bom_row(1, "10uF", "C1", **{"Supplier Part": "C7"}, 选用="C1"),
+        bom_row(2, "1uF", "C2,C3", **{"Supplier Part": "C7"}, 备注="淘宝"),
+        bom_row(1, "x", "U1", 选用="C1"),
+        bom_row(1, "电池"),
+    ]
+    result = import_bom(tmp_path, make_sheet(rows, "P0-灯.xlsx"))
+    assert result.output.splitlines()[1:] == [
+        "已导入的料，现有库存够做 25 套",
+        "没有编号，在整理表中补上再导入：",
+        "  电池 ×1",
+        "编号与值对不上，在「选用」中填对的再导入：",
+        "  1uF ×2（C2,C3），编号 C7 同时用在 10uF、1uF 上，淘宝",
+    ]
+    assert "<p>编号 C7 同时用在 10uF、1uF 上；淘宝</p>" in str(inv.rows["note/"])
+
+
+def test_import_bom_shows_what_other_lines_have_taken(tmp_path, make_sheet, monkeypatch):
+    inv = bom.FakeInvenTree()
+    inv.part("C1", stock=5)
+    inv.part("C2")
+    inv.part("C3")
+    monkeypatch.setattr(cli, "_client", lambda: inv)
+    rows = [bom_row(1, "x", f"R{i}", **{"Supplier Part": f"C{i}"}, 选用="C1") for i in (2, 3)]
+    result = import_bom(tmp_path, make_sheet(rows, "P0-灯.xlsx"))
+    assert "需要 5，库存 5，在途 0，缺 5（5 已分给别的行）" in result.output
+
+
+def test_import_bom_writes_nothing_when_one_board_is_wrong(tmp_path, make_sheet, monkeypatch):
+    inv = bom.FakeInvenTree()
+    inv.part("C1")
+    inv.part("C2")
+    monkeypatch.setattr(cli, "_client", lambda: inv)
+    part = {"Supplier Part": "C1"}
+    good = make_sheet([bom_row(1, "x", "R1", **part)], "P0-灯.xlsx")
+    bad = make_sheet([bom_row(1, "x", "R1", **part, 选用="C2"), bom_row(1, "y", "R2", **part)], "P29-V1.3.1.xlsx")
+    result = import_bom(tmp_path, good, bad)
+    assert "Error: P29-V1.3.1：整理表第 2、3 行都用 C1，但选用的替代料不同" in result.output
+    assert (result.exit_code, inv.writes) == (1, [])
+    fine = make_sheet([bom_row(1, "x", "R1", **part)], "P29-V1.3.1.xlsx")
+    inv._add("part/", {"IPN": "P29-V1.3.1", "revision": "260131"})
+    result = import_bom(tmp_path, good, fine)
+    assert "P29-V1.3.1 的零件不是装配件" in result.output
+    assert (result.exit_code, inv.writes) == (1, [])
+
+
+def test_import_bom_usage(tmp_path, make_sheet):
+    sheet = make_sheet([bom_row(1, "x", "R1")], "P0-灯.xlsx")
+    for result, message in (
+        (import_bom(tmp_path, sheet, accounts=("甲",)), "编号=收货人"),
+        (import_bom(tmp_path, sheet, "--sets", "0"), "--sets"),
+    ):
+        assert (result.exit_code, message in result.output) == (2, True), result.output

@@ -16,12 +16,13 @@
 | `bom-ledger import-images --images <目录> [HAR…]` | `--images` 为图片目录；HAR 可省 | 给没有图的零件补上立创与淘宝的商品图，见 §10 |
 | `bom-ledger prepare-bom <原始导出> --out <整理表> [--from <旧整理表>]` | 原始导出是嘉立创 EDA 导出的 `.xlsx`；`--from` 带回以前填的内容 | 生成供填写的整理表，不连接 InvenTree，见 §11 |
 | `bom-ledger archive-bom <原始导出…> [--boards <索引>] [--out <目录>]` | 默认 `--boards bom/boards.csv --out bom/` | 把下过单的板的原始导出转成 CSV，不连接 InvenTree，见 §12 |
+| `bom-ledger import-bom <整理表…> --account <编号>=<收货人> [--boards <索引>] [--images <目录>] [--sets <套数>]` | `--account` 可以给几个；`--images` 为 PCB 仿真图的目录；默认 `--boards bom/boards.csv --sets 5` | 导入 BOM 并列出缺料，见 §13 |
 | `bom-ledger accounts --user <用户名> [--new-token]` | `--user` 为自己的账号；`--new-token` 再生成一个导入用的令牌 | 建两个账号并授权，见 §9 |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`accounts`、`import-orders`、`import-taobao`、`import-images` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（三个归档命令、`match-taobao` 与 `prepare-bom` 不需要）：
+`setup`、`accounts`、`import-orders`、`import-taobao`、`import-images`、`import-bom` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（三个归档命令、`match-taobao` 与 `prepare-bom` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌。`setup` 与 `accounts` 用超级管理员的，导入用 `bom-ledger` 的，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -123,4 +124,20 @@
 - 文件名是编号，据此在索引中找到板子；索引中没有时报错。
 - 索引的每一行都会核对，错了指出行号（写法见 `docs/bom.md` §3）。
 - 只接受带全部 15 列的原始导出：整理表的备注可能有私人内容，给了整理表时报错。
-- 内容变了就覆盖，用 `git diff` 看差别；任何一份有错时都不写入。
+- 淘宝、天猫的链接只留商品与规格的编号，其余参数可能与账号有关，去掉。
+- 内容变了就覆盖，用 `git diff` 看差别；任何一份有错，或两份是同一块板时都不写入。
+
+## 13. `import-bom`
+
+`import-bom` 每块板输出一段，板与板之间空一行；例子见 `docs/bom.md` §4。
+
+- 第一行的计数：BOM 行数、本次新增、改动（数量、位号、备注或替代料）与删去的行数。再导入同一份时后三项都是 0。
+- 接着是现有库存够做几套、按 `--sets` 套缺的料、还没有买过的料、没有编号的行、编号与值对不上的行；没有的不输出，都没有时输出 `不缺料`。
+- 给了 `--images` 时，上传了图另起一行写 `已上传图片 <张数> 张`，主图与附件各算一张；系统与目录中都没有的，写 `没有找到图片：<文件名>`。文件名的写法见 [`docs/bom.md`](bom.md) §4。
+- 全部整理表与索引核对完才连接 InvenTree；读出零件后再核对每块板用的料，任何一块有错都不写入。
+- 在途只算已下单的采购单，不算待下单与暂挂的。
+- 只接受有「选用」「备注」两列的整理表，不接受原始导出。
+- 缺料一行中的库存与在途，有一部分已经分给别的行时，末尾写 `（N 已分给别的行）`。
+- 整理表的文件名是编号，据此在索引中找到板子；两份整理表是同一块板时报错。
+- 用 `bom-ledger` 的令牌；报 403 时先用管理员的令牌重新运行 `accounts`。
+- 每块板要等 InvenTree 的后台任务更新验证状态，有改动时多花几秒；等了 60 秒还没有做完时报错，检查 `inventree-worker` 后再运行一次。

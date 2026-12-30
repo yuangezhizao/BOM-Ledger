@@ -1,9 +1,10 @@
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from bom_ledger.boards import COLUMNS, PcbOrder, board_for, file_stem, read_boards
+from bom_ledger.boards import COLUMNS, PcbOrder, Picture, board_for, file_stem, pictures, read_boards
 
 ROWS = [
     [
@@ -75,6 +76,17 @@ def test_the_newest_revision_wins(tmp_path):
     )
     boards = read_boards(write(tmp_path / "boards.csv", [*ROWS, later]))
     assert board_for(boards, Path("P29-V1.3.1.xlsx")).revision == "270101"
+
+
+def test_pictures_are_named_after_the_board_and_the_order(tmp_path):
+    lamp, console = read_boards(write(tmp_path / "boards.csv"))
+    assert pictures(lamp, lamp.orders[0]) == [
+        Picture("顶视图", "P0-灯_241201_Y4_顶视图.png", "P0_241201_Y4_top.png"),
+        Picture("底视图", "P0-灯_241201_Y4_底视图.png", "P0_241201_Y4_bottom.png"),
+    ]
+    assert pictures(console, console.orders[1])[0].file == "P29-V1.3.1_260601_Y4_顶视图.png"
+    slash = replace(console, ipn="P29-V1/3")
+    assert pictures(slash, slash.orders[0])[0].file == "P29-V1_3_260131_Y35_顶视图.png"
 
 
 def test_characters_a_file_name_cannot_hold():

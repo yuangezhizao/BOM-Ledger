@@ -2,6 +2,7 @@
 
 import csv
 import re
+from collections.abc import Container
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -23,8 +24,9 @@ COLUMNS = (
 _EACH_ORDER = ("PCB 下单", "PCB 工艺", "PCB 实付")
 _ORDER = re.compile(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ×(\d+)（账号(\d+) (\w+)）")
 _PROCESS = re.compile(r"(\d+)层 (\d+\.\d+)mm (\S+) (\S+)")
-_URL = re.compile(r"https?://([a-z0-9-]+\.)+[a-z0-9-]+(:\d+)?([/?#]\S*)?", re.IGNORECASE)
+WEB_ADDRESS = re.compile(r"https?://([a-z0-9-]+\.)+[a-z0-9-]+(:\d+)?([/?#]\S*)?", re.IGNORECASE)
 _PAID = re.compile(r"\d+(\.\d{1,2})?")
+_SIDES = {"顶视图": "top", "底视图": "bottom"}
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,10 @@ class PcbOrder:
     paid: Decimal
     """实付金额，含运费；几块板拼在一张订单中时已平分。"""
 
+    @property
+    def process(self) -> str:
+        return f"{self.layers}层 {self.thickness}mm {self.color} {self.finish}"
+
 
 @dataclass(frozen=True)
 class Board:
@@ -55,10 +61,33 @@ class Board:
     orders: tuple[PcbOrder, ...]
     pieces: int
 
+    @property
+    def project(self) -> str:
+        """项目号中的数字，如 P29-V1.3.1 的 29。"""
+        return self.ipn[1:].partition("-")[0]
+
+
+@dataclass(frozen=True)
+class Picture:
+    side: str
+    file: str
+    """目录中的文件名。"""
+    attachment: str
+    """在 InvenTree 附件中的名字：附件页把中文文件名显示成网址编码，所以不含中文（spec §2.8）。"""
+
 
 def file_stem(text: str) -> str:
     """编号用作文件名时，不能出现的字符换成 _。"""
     return re.sub(r'[\\/:*?"<>|]', "_", text)
+
+
+def pictures(board: Board, order: PcbOrder) -> list[Picture]:
+    """一次下单的两面仿真图；同一天可以下单两次，所以文件名带订单号。"""
+    when = f"{order.ordered_at[2:10].replace('-', '')}_{order.number}"
+    return [
+        Picture(side, f"{file_stem(board.ipn)}_{when}_{side}.png", f"P{board.project}_{when}_{english}.png")
+        for side, english in _SIDES.items()
+    ]
 
 
 def read_boards(path: Path) -> list[Board]:
@@ -93,6 +122,13 @@ def board_for(boards: list[Board], path: Path) -> Board:
     return max(found, key=lambda board: board.revision)
 
 
+def check_accounts(boards: list[Board], names: Container[int]) -> None:
+    """索引只写账号的编号，写进 InvenTree 时要换成收货人。"""
+    for account in sorted({order.account for board in boards for order in board.orders}):
+        if account not in names:
+            raise ValueError(f"没有给出账号 {account} 的收货人，加上 --account {account}=<名字>")
+
+
 def _board(row: list[str], where: str) -> Board:
     if len(row) > len(COLUMNS):
         raise ValueError(f"{where}：有 {len(row)} 列，应为 {len(COLUMNS)} 列；单元格中有逗号时要加引号")
@@ -102,7 +138,7 @@ def _board(row: list[str], where: str) -> Board:
     if not re.fullmatch(rf"P\d+-{re.escape(cells['板子'])}", cells["编号"]):
         raise ValueError(f"{where}：编号应为「项目号-板子」")
     for column in ("OSHWHub", "Jira"):
-        if not _URL.fullmatch(cells[column]):
+        if not WEB_ADDRESS.fullmatch(cells[column]):
             raise ValueError(f"{where}：{column}「{cells[column]}」不是完整的网址")
     if not _is_date(cells["导出日期"]):
         raise ValueError(f"{where}：导出日期「{cells['导出日期']}」不对，写法如 2026-12-30")

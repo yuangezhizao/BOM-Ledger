@@ -24,7 +24,7 @@ class Client:
         except Exception as exc:  # noqa: BLE001
             raise InvenTreeError(f"连接 InvenTree {host} 失败（{exc}）；检查地址、端口、防火墙与 API 令牌") from None
 
-    def _call(self, method: str, *args, **kwargs):
+    def _call(self, method: str, /, *args, **kwargs):
         # 官方库的 HTTPError 信息带请求头，其中有 API 令牌。
         try:
             return getattr(self.api, method)(*args, **kwargs)
@@ -78,6 +78,15 @@ class Client:
         if result is None:
             raise InvenTreeError(f"PATCH {path} 失败")
         return result
+
+    def attach(self, model_type: str, model_id: int, name: str, content: bytes, comment: str) -> dict:
+        """上传一个附件，返回保存后的附件。"""
+        # 官方库的 post 在带文件时仍把数据作为 json 传，请求中会没有 model_type 等，所以直接用 request
+        data = {"model_type": model_type, "model_id": model_id, "comment": comment}
+        response = self._call("request", "attachment/", method="post", data=data, files={"attachment": (name, content)})
+        if response is None:
+            raise InvenTreeError("POST attachment/ 失败")
+        return response.json()
 
     def delete(self, path: str) -> None:
         # 官方库的 delete 在非 204 时只记日志，返回响应；没有响应时返回 None。

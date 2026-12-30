@@ -37,7 +37,11 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_image_sync.py` | `image_sync.py` |
 | `unit/test_bom_sheet.py` | `bom_sheet.py` |
 | `unit/test_boards.py` | `boards.py` |
+| `unit/test_bom_values.py` | `bom_values.py` |
 | `unit/test_bom_archive.py` | `bom_archive.py`、`cli.py` 的 `archive-bom` |
+| `unit/test_bom_lines.py` | `bom_lines.py` |
+| `unit/test_bom_shortage.py` | `bom_shortage.py` |
+| `unit/test_bom_sync.py` | `bom_sync.py` |
 | `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -50,6 +54,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
 | `integration/test_orders.py` | `orders_sync.py` |
+| `integration/test_bom.py` | `bom_sync.py` |
 | `integration/test_images.py` | `image_sync.py`、`inventree_client.py` 的 `upload` |
 | `integration/test_taobao.py` | `taobao_sync.py`、`accounts.py` |
 
@@ -106,14 +111,22 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
   - 403 时提示该用哪个账号的令牌。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容。
-- `test_bom_sheet.py`：读原始导出与整理表。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容；`import-bom` 逐字核对输出，按索引的顺序导入，全部核对完才连接 InvenTree。
+- `test_bom_sheet.py`：读原始导出与整理表；空表、同名的列、缺「选用」「备注」时报错，编号与值对不上的当作没有编号，行尾省略空单元格的也能读。
   - 按列名读，列的位置可以挪动；「选用」接受几种分隔符，`none` 之类的不当作编号；数字读成文字。
   - 「选用」写了别的内容、数量不是正整数、认不出是什么料、缺列时报错，指出文件与行号。
   - 生成整理表时其余单元格不变，封装存成文本，不覆盖已有的文件；按位号带回填过的内容，料换过或对应不上的逐条列出，手工加的行保留。
   - `docs/` 中的导出配置与代码读的 15 列一致。
-- `test_boards.py`：按文件名找到板，几个版本时取最新的；编号、版本、片数、工艺、实付、日期的先后写错，或有重复时报错并指出行号。
-- `test_bom_archive.py`：原始导出转成 CSV，`603` 这样的封装补成四位；内容相同不改，变了就覆盖；给了整理表或缺列时报错，任何一份有错时都不写入。
+- `test_boards.py`：按文件名找到板，几个版本时取最新的；编号、版本、片数、工艺、实付、日期与网址写错，先后不对，或有重复时报错并指出行号。
+- `test_bom_values.py`：读出文字中的阻值、容值、感值；编号的描述与值不符，或同一编号用在不同的值上时，说明理由；名称不同而料相同的不误报。
+- `test_bom_archive.py`：原始导出转成 CSV，`603` 这样的封装补成四位，淘宝链接去掉追踪参数；内容相同不改，变了就覆盖；给了整理表或缺列时报错，任何一份有错，或两份是同一块板时都不写入。
+- `test_bom_lines.py`：设计料买过时作主料，没买过时用选用中第一个买过的；主料相同的行合并，替代料不同时报错；没买过的与没有编号的分开列出，编号为空时显示 Comment 而不是型号；备注保留各行的写法，去掉 InvenTree 不接受的尖括号；手册只跟着设计料。
+- `test_bom_shortage.py`：先用库存再算在途；替代料计入；几行共用的料只算一次，先分只有一行能用的；够做几套。
+- `test_bom_sync.py`：写入 InvenTree 的编排，替身 `FakeInvenTree` 的行为与实测一致；后台任务没做完、每一步中断后立即再运行时，验证状态都不标错。
+  - 装配件的字段、参数与备注；重复导入不写入；已有的装配件沿用；改版时新建并指向上一版。
+  - 立创的编号以供应商零件的 SKU 为准；一个零件的两个编号共用库存，提示买的仍是整理表中的编号。
+  - 行与替代料随整理表增减；作者自己的备注不动；买齐才标为已验证，不会被晚完成的后台任务盖掉；只补空着的链接与图片。
+  - InvenTree 没有保存某个字段时报错；在每一次写入的前后各中断一次，再导入的结果与不中断时相同。
 - `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
@@ -149,6 +162,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
   - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
 - `test_taobao.py`：用 `bom-ledger` 账号的令牌导入淘宝与立创的订单，采购单的创建者是它；在途时退款的商品不收货，全部退款的采购单取消；两个账号可重复创建；`bom-ledger` 能改 BOM，不能管理账号，也不能删库位。
+- `test_bom.py`：用 `bom-ledger` 账号从首次导入到买齐：装配件、参数、备注、替代料与缺料，再导入时各对象不变，买齐后标为已验证，改数量后重新标记，改版后旧的不动；「项目号」按数值排序；主图与附件能上传，再导入不重复上传；中断后立即再运行时验证状态正确；两个编号的零件与没有下单的采购单不使缺料少报；作者写的备注与链接不改。
 - `test_images.py`：用 `bom-ledger` 账号上传 jpg 与 webp，文件名含编号；再运行不改已有的图；不是图片的内容被拒绝。
 
 ## 3. 命名
