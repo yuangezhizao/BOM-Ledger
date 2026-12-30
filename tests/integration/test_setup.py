@@ -27,7 +27,7 @@ def test_basics_are_idempotent(client):
         "https://www.szlcsc.com",
     )
     root = client.get(f"part/category/{first.component_root}/")
-    assert (root["name"], root["parent"]) == ("元件", None)
+    assert (root["name"], root["parent"]) == ("元器件", None)
 
 
 def test_cabinet_drawers_are_idempotent(client, basics):
