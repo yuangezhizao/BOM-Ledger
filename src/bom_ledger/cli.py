@@ -24,6 +24,7 @@ from bom_ledger.setup_data import (
     ensure_currency,
     ensure_drawers,
     ensure_plugin,
+    ensure_upload_limit,
     keep_depleted_stock,
 )
 from bom_ledger.taobao_archive import archive_taobao
@@ -55,7 +56,7 @@ def main():
 
 @main.command()
 def setup():
-    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币（可重复执行）。"""
+    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币，上传上限调到 30 MB（可重复执行）。"""
     client = _client()
     b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
@@ -63,8 +64,10 @@ def setup():
     ensure_plugin(client)
     changed = keep_depleted_stock(client)
     ensure_currency(client)
+    limit = ensure_upload_limit(client)
     click.echo(
-        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，默认货币 {CURRENCY}"
+        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，"
+        f"默认货币 {CURRENCY}，单个文件最大 {limit} MB"
     )
 
 

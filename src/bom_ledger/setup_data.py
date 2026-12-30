@@ -10,6 +10,7 @@ CABINET_LAYOUT = (("A", (("L", 18, 4), ("R", 9, 8))), ("B", (("L", 9, 8), ("R", 
 SIDES = {"L": "左", "R": "右"}
 PLUGIN_SLUG = "bom-ledger-barcodes"
 CURRENCY = "CNY"
+UPLOAD_LIMIT_MB = 30
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,15 @@ def ensure_currency(client: Client) -> bool:
         return False
     client.patch(path, {"value": CURRENCY})
     return True
+
+
+def ensure_upload_limit(client: Client) -> int:
+    """单个文件的上限至少 30 MB，返回现在的值；默认 10 MB，彩色丝印的 PCB 仿真图传不上去。已经更高时不改。"""
+    path = "settings/global/INVENTREE_UPLOAD_MAX_SIZE/"
+    limit = int(client.get(path)["value"])
+    if limit < UPLOAD_LIMIT_MB:
+        client.patch(path, {"value": UPLOAD_LIMIT_MB})
+    return max(limit, UPLOAD_LIMIT_MB)
 
 
 def keep_depleted_stock(client: Client) -> int:
