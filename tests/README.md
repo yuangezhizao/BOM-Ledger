@@ -36,6 +36,8 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_image_sources.py` | `image_sources.py` |
 | `unit/test_image_sync.py` | `image_sync.py` |
 | `unit/test_bom_sheet.py` | `bom_sheet.py` |
+| `unit/test_boards.py` | `boards.py` |
+| `unit/test_bom_archive.py` | `bom_archive.py`、`cli.py` 的 `archive-bom` |
 | `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -110,6 +112,8 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 「选用」写了别的内容、数量不是正整数、认不出是什么料、缺列时报错，指出文件与行号。
   - 生成整理表时其余单元格不变，封装存成文本，不覆盖已有的文件；按位号带回填过的内容，料换过或对应不上的逐条列出，手工加的行保留。
   - `docs/` 中的导出配置与代码读的 15 列一致。
+- `test_boards.py`：按文件名找到板，几个版本时取最新的；编号、版本、片数、工艺、实付、日期的先后写错，或有重复时报错并指出行号。
+- `test_bom_archive.py`：原始导出转成 CSV，`603` 这样的封装补成四位；内容相同不改，变了就覆盖；给了整理表或缺列时报错，任何一份有错时都不写入。
 - `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。

@@ -5,6 +5,8 @@ import click
 from bom_ledger import __version__
 from bom_ledger.accounts import IMPORTER, ensure_accounts
 from bom_ledger.archive import archive_orders
+from bom_ledger.boards import read_boards
+from bom_ledger.bom_archive import archive_bom
 from bom_ledger.bom_sheet import prepare_bom
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.eda_search import EdaSearch
@@ -213,6 +215,21 @@ def prepare_bom_command(raw, out, old):
         click.echo("没有带回来，要重新确认：")
         for text in r.lost:
             click.echo(f"  {text}")
+
+
+_BOARDS = click.option("--boards", default=Path("bom/boards.csv"), type=_FILE, help="板子的索引，默认 bom/boards.csv。")
+
+
+@main.command("archive-bom")
+@click.argument("files", nargs=-1, required=True, type=_FILE)
+@_BOARDS
+@click.option(
+    "--out", default=Path("bom"), type=click.Path(file_okay=False, path_type=Path), help="归档目录，默认 bom/。"
+)
+def archive_bom_command(files, boards, out):
+    """把下过单的板的原始导出转成 CSV，每块板一个文件（不连接 InvenTree）。"""
+    r = archive_bom(list(files), read_boards(boards), out)
+    click.echo(f"归档 {r.written + r.unchanged} 份，新写入或改动 {r.written}，相同 {r.unchanged}")
 
 
 def _label(loc: dict) -> Label:

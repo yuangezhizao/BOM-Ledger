@@ -15,12 +15,13 @@
 | `bom-ledger archive-taobao <文件…> --map <对应表> --account <编号> --out <目录>` | `--account` 只接受数字，归档是公开的，不写昵称 | 把核对完的淘宝订单写成 CSV，不连接 InvenTree |
 | `bom-ledger import-images --images <目录> [HAR…]` | `--images` 为图片目录；HAR 可省 | 给没有图的零件补上立创与淘宝的商品图，见 §10 |
 | `bom-ledger prepare-bom <原始导出> --out <整理表> [--from <旧整理表>]` | 原始导出是嘉立创 EDA 导出的 `.xlsx`；`--from` 带回以前填的内容 | 生成供填写的整理表，不连接 InvenTree，见 §11 |
+| `bom-ledger archive-bom <原始导出…> [--boards <索引>] [--out <目录>]` | 默认 `--boards bom/boards.csv --out bom/` | 把下过单的板的原始导出转成 CSV，不连接 InvenTree，见 §12 |
 | `bom-ledger accounts --user <用户名> [--new-token]` | `--user` 为自己的账号；`--new-token` 再生成一个导入用的令牌 | 建两个账号并授权，见 §9 |
 | `bom-ledger --version` | 无 | 显示版本号 |
 
 ## 2. 环境变量
 
-`setup`、`accounts`、`import-orders`、`import-taobao`、`import-images` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（两个归档命令、`match-taobao` 与 `prepare-bom` 不需要）：
+`setup`、`accounts`、`import-orders`、`import-taobao`、`import-images` 与 `labels` 都从环境变量读取 InvenTree 的连接信息（三个归档命令、`match-taobao` 与 `prepare-bom` 不需要）：
 
 - `INVENTREE_API_HOST`：InvenTree 地址，带 `http://`，如 `http://<公网 IP>:<端口>`。
 - `INVENTREE_API_TOKEN`：API 令牌。`setup` 与 `accounts` 用超级管理员的，导入用 `bom-ledger` 的，生成方式见 `docs/deploy.md` §3。只能含可见的 ASCII 字符，混入空格或换行时报错。
@@ -113,3 +114,12 @@
 
 - `--out` 已存在时报错，不覆盖。
 - 怎样导出与填写见 `docs/bom.md` §1、§2。
+
+## 12. `archive-bom`
+
+`archive-bom` 输出 `归档 N 份，新写入或改动 N，相同 N`。
+
+- 文件名是编号，据此在索引中找到板子；索引中没有时报错。
+- 索引的每一行都会核对，错了指出行号（写法见 `docs/bom.md` §3）。
+- 只接受带全部 15 列的原始导出：整理表的备注可能有私人内容，给了整理表时报错。
+- 内容变了就覆盖，用 `git diff` 看差别；任何一份有错时都不写入。
