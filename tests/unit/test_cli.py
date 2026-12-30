@@ -8,6 +8,7 @@ from bom_ledger.orders_sync import OrderSyncResult
 from bom_ledger.taobao_map import update_map
 from bom_ledger.taobao_orders import read_hars
 from bom_ledger.taobao_sync import TaobaoSyncResult
+from tests.conftest import bom_row
 from tests.taobao import item, order, write_har
 from tests.unit.test_orders_sync import BASICS, FakeInvenTree
 
@@ -228,3 +229,19 @@ def test_import_images_rejects_a_bad_har_before_connecting(tmp_path, monkeypatch
     result = CliRunner().invoke(main, ["import-images", "--images", str(tmp_path), str(bad)])
     assert result.exit_code == 1
     assert "不是含订单列表的 HAR" in result.output
+
+
+def test_prepare_bom_without_inventree(tmp_path, make_bom, make_sheet, monkeypatch):
+    monkeypatch.delenv("INVENTREE_API_HOST", raising=False)
+    monkeypatch.delenv("INVENTREE_API_TOKEN", raising=False)
+    raw = make_bom([bom_row(1, "1k", "R1"), bom_row(1, "2k", "R2")])
+    old = make_sheet([bom_row(1, "1k", "R1", 选用="C1"), bom_row(1, "9k", "R9", 选用="C9")], "old.xlsx")
+    out = tmp_path / "out.xlsx"
+    result = CliRunner().invoke(main, ["prepare-bom", str(raw), "--out", str(out), "--from", str(old)])
+    assert result.output.splitlines() == [
+        "整理表 2 行，带回 1 行",
+        "没有带回来，要重新确认：",
+        "  R9（9k）：选用 C9",
+    ]
+    again = CliRunner().invoke(main, ["prepare-bom", str(raw), "--out", str(out)])
+    assert (again.exit_code, "已存在，不覆盖" in again.output) == (1, True)

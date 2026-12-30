@@ -35,6 +35,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_eda_search.py` | `eda_search.py` |
 | `unit/test_image_sources.py` | `image_sources.py` |
 | `unit/test_image_sync.py` | `image_sync.py` |
+| `unit/test_bom_sheet.py` | `bom_sheet.py` |
 | `unit/test_accounts.py` | `accounts.py` |
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
@@ -57,6 +58,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上；`fee_row()` 生成一行运费。
   - 夹具 `order_file`：完整的导出，含合计行、SO-T1 之后 3 元的运费行与一张已取消的订单。
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
+  - `bom_row()` 与夹具 `make_bom`：按给定的行写一份嘉立创 EDA 导出的 BOM 或整理表。
 - `taobao.py`：`item()`、`order()` 与 `write_har()` 生成合成的淘宝订单 HAR，字段的位置与实际返回相同。
 - `integration/conftest.py`：未设置 `BOM_LEDGER_TEST_INSTANCE=1` 时把集成测试标为 skipped；夹具 `client`、`basics` 连接实例并建好基础数据，实例中有真实订单时 `client` 报错（§5）。
 - `unit/test_orders_sync.py` 的 `FakeInvenTree`：内存中的 InvenTree，只实现两种订单导入用到的接口，状态流转与实测一致（spec §2.3）。
@@ -102,7 +104,12 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
   - 403 时提示该用哪个账号的令牌。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容。
+- `test_bom_sheet.py`：读原始导出与整理表。
+  - 按列名读，列的位置可以挪动；「选用」接受几种分隔符，`none` 之类的不当作编号；数字读成文字。
+  - 「选用」写了别的内容、数量不是正整数、认不出是什么料、缺列时报错，指出文件与行号。
+  - 生成整理表时其余单元格不变，封装存成文本，不覆盖已有的文件；按位号带回填过的内容，料换过或对应不上的逐条列出，手工加的行保留。
+  - `docs/` 中的导出配置与代码读的 15 列一致。
 - `test_accounts.py`：导入用的账号不能设为超级管理员。
 - `test_barcode_plugin.py`：条码插件。它在 InvenTree 进程中运行，测试在 `sys.modules` 中放 `plugin`、`stock.models`、`order.models` 的替身后按路径导入。
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。

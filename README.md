@@ -45,6 +45,7 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | --- | --- |
 | [`docs/deploy.md`](docs/deploy.md) | 在服务器上部署 InvenTree、装条码插件、建账号与 API 令牌、备份与恢复、用运行镜像运行 `bom-ledger` |
 | [`docs/orders.md`](docs/orders.md) | 导出与导入立创订单、归档、淘宝采购、补商品图片，以及导入后在 InvenTree 中怎么看 |
+| [`docs/bom.md`](docs/bom.md) | 导出与整理 BOM |
 | [`docs/stocktake.md`](docs/stocktake.md) | 打印抽屉标签、安装扫码用的 App、用 App 盘点 |
 | [`docs/cli.md`](docs/cli.md) | 查命令的参数、环境变量、输出与报错 |
 | [`tests/README.md`](tests/README.md) | 运行测试、测试的目录与新增约定 |

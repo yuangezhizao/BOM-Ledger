@@ -5,6 +5,7 @@ import click
 from bom_ledger import __version__
 from bom_ledger.accounts import IMPORTER, ensure_accounts
 from bom_ledger.archive import archive_orders
+from bom_ledger.bom_sheet import prepare_bom
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.eda_search import EdaSearch
 from bom_ledger.image_sources import LcscImages, TaobaoImages
@@ -195,6 +196,23 @@ def import_images(files, images):
         click.echo(f"没有图，可以在 App 中补拍：{'、'.join(r.missing)}")
     if r.failed:
         click.echo(f"没取到，再运行一次：{'、'.join(r.failed)}")
+
+
+_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
+
+
+@main.command("prepare-bom")
+@click.argument("raw", type=_FILE)
+@click.option("--out", required=True, type=click.Path(dir_okay=False, path_type=Path), help="整理表，已存在时不覆盖。")
+@click.option("--from", "old", type=_FILE, help="以前的整理表，按位号带回其中填过的内容。")
+def prepare_bom_command(raw, out, old):
+    """由嘉立创 EDA 导出的 BOM 生成整理表，加上「选用」「备注」两列供填写（不连接 InvenTree）。"""
+    r = prepare_bom(raw, out, old)
+    click.echo(f"整理表 {r.rows} 行，带回 {r.carried} 行")
+    if r.lost:
+        click.echo("没有带回来，要重新确认：")
+        for text in r.lost:
+            click.echo(f"  {text}")
 
 
 def _label(loc: dict) -> Label:
