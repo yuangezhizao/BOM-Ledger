@@ -1,7 +1,7 @@
 # BOM-Ledger — 商品图片导入设计规格
 
 - **日期**：2026-12-27
-- **状态**：已实施，PR 已改为 ready、未合并；Q1–Q11 均已定；验证见 plan §4，合并前审查见 plan §6
+- **状态**：已合并（PR #10，合并提交 `07fcde2`）；Q1–Q11 均已定；验证见 plan §4，合并前审查见 plan §6
 - **分支**：`pi/product-images`，起点 `origin/dev` `1bc750b`（PR [#9](https://github.com/yuangezhizao/BOM-Ledger/pull/9) 合入），PR [#10](https://github.com/yuangezhizao/BOM-Ledger/pull/10)
 - **范围来源**：
   - PR7 spec [`2026-12-24-taobao-orders-design.md`](2026-12-24-taobao-orders-design.md) Q7：商品图片另开 PR 导入，连同立创的一起做。
@@ -108,12 +108,14 @@ InvenTree 中的 2233 个零件都没有图：C 编号 1871 个，`TB-` 编号 3
 | 订单 | 无 | 列表、详情、物流 |
 | 限额 | 每小时 1000 次，滚动计算（说明书） | 默认每接口每天 1000 次 |
 
-- **登录**：通用客户端自动注册，不用保管密钥。pi 中已登录，名为 `szlcsc`，按作者的要求默认关闭；凭据只在本机的 `~/.pi/agent/mcp-auth.json`，pi-sync 不同步它，换机器要重新 `pi mcp login szlcsc`。
+- **登录**：通用客户端自动注册，不用保管密钥。pi 中已登录，名为 `szlcsc`，按作者的要求默认关闭；凭据在 `~/.pi/agent/mcp-auth.json`；2026-12-28 查到 pi-sync 的同步列表中有它与 `auth.json`。
 - **什么时候启用**：在新会话的开头用 `/mcp` 启用最稳妥，用完再停用。
   - GitHub Copilot 的 Opus 5.6 支持中途增减工具，pi 把变化追加在对话后面，前面的提示缓存不受影响。
   - 装着 superpowers 的扩展时例外：它每次请求都往消息中插入「任何回复前先调用技能」的说明，pi 遇到这种改动会把系统提示与工具列表重新合并到最前面，中途启用或停用各会使整段缓存失效一次。
+  - 实测（2026-12-28 会话记录）：对话中出现那段说明的标记文字后，扩展就不再插入，前缀因此改变，除系统提示与工具外的缓存全部失效。两次读它的源码后，紧接着的请求都失效，费用 $1.23 与 $1.85。
   - 所以 2026-12-28 在 pi 的 `settings.json` 中停用了它的扩展，技能保留；技能 `using-superpowers` 的内容就是那段说明，一并排除。写法：`{"source": "git:github.com/obra/superpowers", "extensions": [], "skills": ["-skills/using-superpowers"]}`。
-  - 缓存的结论来自 pi 1.12.0 的文档与源码（`restoreSystemMessages`），没有实测。
+  - 停用后要重启 pi 或 `/reload` 才生效；改设置前启动的进程仍在用它。
+  - 中途增减工具不影响缓存的结论，来自 pi 1.12.0 的文档与源码（`restoreSystemMessages`），没有实测。
 - **不接进命令**：理由见 Q6。
 - **取图**：`get_component_details_list` 一次 10 个编号，`productRecord.breviaryImageUrl` 是缩略图，把地址中的 `breviary` 换成 `source` 即为原图。下架的商品也有；商城本来就没有图的（如 C21351132）为空。
 - **参数**：同一个工具的 `paramList` 有完整参数，电容的介质在「温度系数」中，如 X5R、X7R，可以用来补全电容介质。
@@ -122,7 +124,7 @@ InvenTree 中的 2233 个零件都没有图：C 编号 1871 个，`TB-` 编号 3
 - **批量匹配**：`match_components` 一次 200 个型号或参数串，如 `100nF 0402 16V X7R`；只给最佳的一个，同型号可能是别的封装。
 - **结果有裁剪**：库存只有「有货、无货、充足」，价格只有数量最多的一档，不能用来算准确的成本。
 - **其他工具**：搜索、编号互转、规格书、其他渠道、BOM 配单、生成下单链接。
-- **开放平台暂不考虑**：「元器件&MRO」一直在审核中，作者 2026-12-28 决定搁置；订单仍用手工导出。PR1 spec Q4 提到的 `jlc-openapi-cli` 已从 npm 下架，改为 `@jlc-group/openapi-cli`。
+- **开放平台暂不考虑**：「元器件&MRO」一直在审核中，作者 2026-12-28 决定搁置；订单仍用手工导出。2026-12-30 作者另开通了 PCB、SMT、3DP 等业务，见 [BOM 导入 spec](2026-12-28-bom-import-design.md) §2.11。PR1 spec Q4 提到的 `jlc-openapi-cli` 已从 npm 下架，改为 `@jlc-group/openapi-cli`。
 
 ## 3. 设计
 
