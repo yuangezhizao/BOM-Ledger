@@ -1,0 +1,3 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,1,N096-1608TBBIG11-H13,U1,OLED-SMD_ST7735S,,N096-1608TBBIG11-H13,Newvision(新智景),C2890616,LCSC,LCD显示屏,https://atta.szlcsc.com/upload/public/pdf/source/20231226/547EDAFF24C26DAA822C226E12BDC601.pdf,主控芯片:ST7735S;尺寸(inch):0.96;,0.96寸 13PIN TFT显示模块,-
+2,1,SIQ-02FVS3,U2,SW-SMD_SIQ-02FVS3_1,,SIQ-02FVS3,MITSUMI(美上美),C2925423,LCSC,旋转编码器,https://atta.szlcsc.com/upload/public/pdf/source/20220728/2FBC1A98A06DC86460FC69DAE20456FC.pdf,,拨轮滚轮旋转编码器开关,SMD

@@ -1,0 +1,40 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,3,47nF/0402/50V,"C1,C2,C8",C0402,,,,,,,,,,
+2,1,1uF/0402,C3,C0402,,,,,,,,,,
+3,2,100nF/0402/50V,"C7,C12",C0402,,,,,,,,,,
+4,1,33nF/0402/50V,C9,C0402,,,,,,,,,,
+5,7,10uF/0603,"C10,C11,C24,C32,C33,C38,C39",C0603,,,,,,,,,,
+6,1,2.2nF/0402/50V,C21,C0402,,,,,,,,,,
+7,3,100nF/0603,"C22,C35,C40",C0603,,,,,,,,,,
+8,2,4.7uF/0603,"C23,C36",C0603,,,,,,,,,,
+9,1,100uF,C27,CAP-SMD_L3.5-W2.8,,F931A107KBAAHA,Kyocera AVX,C304232,LCSC,,,,,
+10,2,22uF/0603,"C28,C29",C0603,,,,,,,,,,
+11,1,1uF/0603,C30,C0603,,,,,,,,,,
+12,1,10nF/0603,C34,C0603,,,,,,,,,,
+13,1,10pF/0603,C37,C0603,,,,,,,,,,
+14,1,SS34_C3032484,D3,SMA_L4.3-W2.6-LS5.2-RD,,SS34,TDD(台冠电子),C3032484,LCSC,,,,,
+15,4,LESD5D5.0CT1G,"D9,D10,D11,D12",SOD-523_L1.2-W0.8-LS1.6-BI,,LESD5D5.0CT1G,LRC(乐山无线电),C383211,LCSC,,,,,
+16,1,1.5uH,L4,IND-SMD_L2.5-W2.0_MHCD252012A,,MHCD252012A-1R5M-A8S,chilisin(奇力新),C285767,LCSC,,,,,
+17,1,CHARGE,LED1,LED-SMD_L3.2-W1.0-R-RD,,E6C1204QBAC1UDA,EKINGLUX,C375481,LCSC,,,,,
+18,1,OUT,LED2,LED-SMD_L3.2-W1.0-R-RD,,E6C1204QBAC1UDA,EKINGLUX,C375481,LCSC,,,,,
+19,3,DMG2305UX-7,"Q2,Q3,Q8",SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR,,DMG2305UX-7,DIODES(美台),C150470,LCSC,场效应管(MOSFET),https://atta.szlcsc.com/upload/public/pdf/source/20171221/C150470_15138312285201195465.pdf,"类型:P沟道;漏源电压(Vdss):20V;连续漏极电流(Id):4.2A;功率(Pd):1.4W;导通电阻(RDS(on)@Vgs,Id):52mΩ@4.5V,4.2A;",P沟道 20V 4.2A,SOT-23
+20,1,S8050,Q10,SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR,,S8050,YONGYUTAI(永裕泰),C2891804,LCSC,三极管(BJT),https://atta.szlcsc.com/upload/public/pdf/source/20210901/5347316A10609C628D4D69AE01446E5B.pdf,晶体管类型:NPN;集电极电流(Ic):500mA;集射极击穿电压(Vceo):25V;功率(Pd):300mW;,NPN 电流:500mA 耐压:25V,SOT-23
+21,1,220R/0805,R1,R0805,,,,,,,,,,
+22,5,5.1k,"R2,R4,R33,R34,R35",R0603,,,,,,,,,,
+23,2,100k,"R3,R5",R0603,,,,,,,,,,
+24,2,1k,"R7,R44",R0603,,,,,,,,,,
+25,3,1M,"R27,R48,R53",R0603,,,,,,,,,,
+26,1,15.8k,R28,R0603,,,,,,,,,,
+27,1,300k,R29,R0603,,,,,,,,,,
+28,3,2k,"R38,R49,R52",R0603,,,,,,,,,,
+29,1,0R/NC,R51,R0402,,,,,,,,,,
+30,3,20R,"R54,R55,R56",R0603,,,,,,,,,,
+31,1,NU1680,U1,QFN-16_L3.0-W3.0-P0.50-TL-EP1.9,,NU1680,,C9900015597,LCSC,,https://atta.szlcsc.comnull,,NU1680,QFN-16
+32,1,TP4054,U4,TSOT-23-5_L2.9-W1.6-P0.95-LS2.8-BR,,TP4054,UMW(友台半导体),C668215,LCSC,电池管理,https://atta.szlcsc.com/upload/public/pdf/source/20231109/1E60770826C4E1A0E5898BBC08FF3A57.pdf,电源电压:6.5V;最大充电电流:500mA;电池类型:锂离子/聚合物;电池节数:1;,TP4054,SOT-23-5L
+33,1,SY7088DGC,U5,DFN-8_L3.0-W2.0-P0.50-BL-EP,,SY7088DGC,silergy(矽力杰),C178240,LCSC,,,,,
+34,1,6021WS,U6,SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR,,6021WS,Sam&amp;wing(芯网),C2998018,LCSC,触摸芯片,https://atta.szlcsc.com/upload/public/pdf/source/20220413/D829B175424EE2F17DF481E76DE083FC.pdf,台灯无极调光芯片,台灯无极调光芯片,SOT-23-6
+35,3,3V 24MM LED,"U8,U9,U10",3V 24MM LED S,,,,,,,,,,
+36,1,RH6015C,U14,SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR,,RH6015C,RONGHE(融和),C78180,LCSC,触摸芯片,https://atta.szlcsc.com/upload/public/pdf/source/20180817/C78180_E4E9444B91B4959CB61DC2F6C2FF41BB.pdf,通道数:1;芯片功能:电容式触摸;是否自锁:否;,RH6015C,SOT-23-6
+37,1,TLC-NSMD100,U15,F1206,,TLC-NSMD100,TLC(竞沃),C261954,LCSC,自恢复保险丝,https://atta.szlcsc.com/upload/public/pdf/source/20180802/C261957_E25258C63D2572D4B5DAC4246B729F01.pdf,最大电压:6V;最大电流:100A;保持电流:1A;跳闸电流:2A;,6V 1A 1206自恢复,1206
+38,1,YTC-TC16S-128,USB1,TYPE-C-SMD_YTC-TC16S-128,,YTC-TC16S-128,YIYUAN(怡远),C2927282,LCSC,USB连接器,https://atta.szlcsc.com/upload/public/pdf/source/20211202/6318C07764D5639BFDC2DB97D863298F.pdf,连接器类型:Type-C;标准:-;公母:公;触点数量:16P;端口数量:1;安装方式:立贴;额定电流 - 电源:5A;工作温度范围:-30℃~+80℃;,Type-C 公 立贴,SMD
+39,1,TYPE-C-31-M-12,USB2,USB-C_SMD-TYPE-C-31-M-12,,TYPE-C-31-M-12,韩国韩荣,C165948,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20220525/466408E853115E789EDB0DDC29077C05.pdf,连接器类型:Type-C;标准:-;公母:母;触点数量:16P;端口数量:1;安装方式:-;额定电流 - 电源:5A;触头材质:-;触头镀层:-;工作温度范围:-;焊接温度(最大值):-;,Type-C 母,SMD

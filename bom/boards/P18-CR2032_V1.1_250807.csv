@@ -1,0 +1,14 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,1,MY-2032-19,BAT1,BAT-TH_MY-2032-19,,MY-2032-19,MYOUNG(美阳),C964825,LCSC,纽扣与条形电池连接器,https://atta.szlcsc.com/upload/public/pdf/source/20201218/C964825_A80F122042C51ABF04B18DED30FA476D.pdf,连接器类型:电池扣;适用电池规格:CR2032;触头材质:磷青铜;触点电镀:镍;工作温度范围:-;,电池扣 适用电池:CR2032,插件
+2,3,0.1uF,"C25,C28,C43",0402-MINI,0.1uF,,,,,,,,,0402
+3,1,470nF,C26,0402-MINI,470nF,,,,,,,,,0402
+4,1,4.7uF,C27,0402-MINI,4.7uF,,,,,,,,,0402
+5,12,22uF,"C29,C30,C31,C32,C33,C34,C37,C38,C39,C40,C41,C42",0603-MINI,22uF,,,,,,,,,0603
+6,1,HC-FPC-05-09-8RLTAG,FPC3,FPC-SMD_8P-P0.50_HC-FPC-05-09-8RLTAG,,HC-FPC-05-09-8RLTAG,HCTL(华灿天禄),C5213749,LCSC,FFC/FPC连接器,https://atta.szlcsc.com/upload/public/pdf/source/20221026/52A26161A88FCE07A06989F8D4399614.pdf,锁定特性:翻盖式;触点类型:双侧触点/上下接;触点数量:8P;间距:0.5mm;安装类型:卧贴;工作温度范围:-55℃~+85℃;,翻盖式 双侧触点/上下接 P数:8P 间距:0.5mm,"SMD,P=0.5mm,卧贴"
+7,1,10uH,L9,L0805,10uH,CMP201209XD100MT,FH(风华),C139245,LCSC,贴片电感,https://atta.szlcsc.com/upload/public/pdf/source/20230223/B07CC6699B3ECA1E863AE5F2E7F76826.pdf,电感值:10uH;精度:±20%;额定电流:250mA;饱和电流(Isat):-;直流电阻(DCR):560mΩ;,10uH ±20% 560mΩ,0805
+8,2,10K,"R1,R2",0402-MINI,10K,,,,,,,,,
+9,2,0R,"R3,R4",0402-MINI,0R,,,,,,,,,
+10,1,OA-C07,U4,ANT-SMD_OA-C07,,OA-C07,,C9900003278,LCSC,,,,OA-C07,SMD
+11,1,SHT40-AD1B-R2,U5,DFN-4_L1.5-W1.5-P0.8-TL-EP,,SHT40-AD1B-R2,Sensirion(瑞士盛思锐),C2909890,LCSC,温湿度传感器,https://atta.szlcsc.com/upload/public/pdf/source/20211021/851BA36A5CA574D725310F52CADA4510.pdf,"Latest relative humidity and temperature sensor generation: SHT4x, 2.5k T&amp;R size, RH/ T Sensor",3.000.465,DFN-4-EP(1.5x1.5)
+12,1,CH592F,U6,VQFN-28_L4.0-W4.0-P0.40-BL-EP2.6,,CH592F,,C9900049714,LCSC,,,,CH592F,QFN28-4*4-0.4
+13,1,32MHz,X1,CRYSTAL-SMD_4P-L2.0-W1.6-BL-A,32MHz,SX1B32.000F1210F30,SCTF(星通时频),C2901739,LCSC,无源晶振,https://atta.szlcsc.com/upload/public/pdf/source/20211019/CB60BFFFBB6054A25CDD319739AC8300.pdf,晶振类型:贴片晶振;频率:32MHz;常温频差:±10ppm;外接负载电容:12pF;频率稳定度(全温):±30ppm;,32MHz ±10ppm 12pF,SMD2016-4P

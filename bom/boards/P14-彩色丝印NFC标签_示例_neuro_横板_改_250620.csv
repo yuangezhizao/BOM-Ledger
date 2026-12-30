@@ -1,0 +1,6 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,1,220nF,C2,C0402_NEW,,,,,,,,,,
+2,1,TJ-S1005SW4TGLC2R-A5,LED3,LED0402-RD_BLUE,,,,,,,,,,
+3,1,301,R1,R0402,,,,,,,,,,
+4,1,NFC_ANTENNA_53x22,U2,NFC线圈,,,,,,,,,,
+5,1,NT3H1101W0FHKH,U3,XQFN-8_L1.6-W1.6-P0.50-BR,,,,,,,,,,

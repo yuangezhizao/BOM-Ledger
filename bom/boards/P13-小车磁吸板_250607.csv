@@ -1,0 +1,3 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,1,HCZZ0015-4,CN4,CONN-SMD_4P-P1.25_HCZZ0015-4,,HCZZ0015-4,HC(虹成电子),C7433470,LCSC,线对板针座,https://atta.szlcsc.com/upload/public/pdf/source/20230626/E093BA82093E35F6556425E18E61B082.pdf,插针结构:1x4P;间距:1.25mm;安装方式:立贴;参考系列:-;总PIN数:4P;排数:1;每排PIN数:4;额定电流:1A;触头材质:黄铜;触头镀层:锡;工作温度范围:-25℃~+85℃;,1x4P 间距:1.25mm 立贴 米色,"SMD,P=1.25mm"
+2,1,磁吸母座_4P,U1,磁吸母座_4P,,,,,,,,,,

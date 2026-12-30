@@ -1,0 +1,35 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,1,4kHz,BUZZER1,BUZ-SMD_L5.0-W5.5-P4.60,4kHz,MLT-5020,华能,C94598,LCSC,蜂鸣器,https://atta.szlcsc.com/upload/public/pdf/source/20210811/111454390007D221D7259018FB170E62.pdf,驱动方式:无源(外部驱动);构造类型:电磁式;频率:4kHz;,MLT-5020,"SMD,5x5mm"
+2,9,10uF,"C3,C4,C73,C75,C78,C79,C80,C89,C91",0603-MINI,10uF,,,,,,,,,0603
+3,1,47pF,C5,0402-MINI,47pF,,,,,,,,,0402
+4,6,0.1uF,"C6,C74,C83,C84,C85,C88",0603-MINI,0.1uF,,,,,,,,,0603
+5,10,0.1uF,"C7,C56,C57,C61,C66,C67,C69,C76,C90,C92",0402-MINI,0.1uF,,,,,,,,,0402
+6,3,1uF,"C58,C63,C82",0402-MINI,1uF,,,,,,,,,0402
+7,2,15pF,"C59,C60",0402-MINI,15pF,,,,,,,,,0402
+8,2,10nF,"C62,C77",0402-MINI,10nF,,,,,,,,,0402
+9,2,10uF,"C86,C87",0805-MINI,10uF,,,,,,,,,0805
+10,1,2nH,L2,0402-MINI,2nH,MLG1005S2N0BT000,TDK,C76769,LCSC,贴片电感,https://atta.szlcsc.com/upload/public/pdf/source/20190403/C275259_14D38AC9DF218780897673DFAA345BA3.pdf,电感值:2nH;精度:-;额定电流:900mA;饱和电流(Isat):-;直流电阻(DCR):70mΩ;,2nH,0402
+11,1,24nH,L3,0402-MINI,24nH,MLG1005S24NHTD25,TDK,C404641,LCSC,贴片电感,https://atta.szlcsc.com/upload/public/pdf/source/20190827/C404670_BFC18E2387CC73352FB6CA4EEBA9A81C.pdf,电感值:24nH;精度:±3%;额定电流:350mA;饱和电流(Isat):-;直流电阻(DCR):430mΩ;,24nH ±3%,0402
+12,1,10uH,L5,IND-SMD_L3.2-W2.5_SRP3212,10uH,AFE322510S100MBT,Magnetsyc(元磁),C41347830,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20240813/7C5DCD9FFE9B061B7A07DFE9DEB40838.pdf,电感值:10uH;精度:±20%;额定电流:2.2A;饱和电流(Isat):2.2A;类型:一体成型电感;,10uH ±20% 2.2A,"SMD,2.5x3.2mm"
+13,1,SP40N01AGNP,Q1,DFN-5_L4.9-W5.9-P1.27-LS6.2-BL,,SP40N01AGNP,Siliup(矽普),C22385414,LCSC,场效应管(MOSFET),https://atta.szlcsc.com/upload/public/pdf/source/20240419/1F4A9F935735A04AB1F082C99EB69F2F.pdf,"类型:1个N沟道;漏源电压(Vdss):40V;连续漏极电流(Id):200A;导通电阻(RDS(on)@Vgs,Id):0.75mΩ;",1个N沟道 耐压:40V 电流:200A,PDFNWB-8L(5x6)
+14,2,"PDTC114EU,115","Q5,Q6",SOT-323-3_L2.0-W1.3-P1.30-LS2.1-BR,,"PDTC114EU,115",Nexperia(安世),C135830,LCSC,数字晶体管,https://atta.szlcsc.com/upload/public/pdf/source/20171020/C135830_15084810628151046427.pdf,"晶体管类型:-;集射极击穿电压(Vceo):50V;集电极电流(Ic):100mA;功率(Pd):200mW;直流电流增益(hFE@Ic,Vce):30@5mA,5V;",耐压:50V 电流:100mA,SOT-323-3
+15,2,100K,"R1,R2",0402-MINI,100K,,,,,,,,,
+16,1,15K,R3,0402-MINI,15K,,,,,,,,,
+17,3,10R,"R5,R41,R42",0402-MINI,10R,,,,,,,,,
+18,3,10K,"R38,R40,R44",0402-MINI,10K,,,,,,,,,
+19,2,5.1K,"R45,R46",0402-MINI,5.1K,,,,,,,,,
+20,1,3K,R48,0603-MINI,3K,,,,,,,,,0603
+21,1,5mΩ,R49,R2512,5mΩ,YLRY12-3-5F,yezhan(业展),C20608769,LCSC,电流采样电阻/分流器,,阻值:5mΩ;精度:±1%;功率:3W;温度系数:±50ppm/℃;,5mΩ ±1% 3W,2512
+22,3,0R,"R50,R51,R52",0402-MINI,0R,,,,,,,,,
+23,1,INA226AIDGSR,U3,MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL,,INA226AIDGSR,TI(德州仪器),C49851,LCSC,电流感应放大器,https://www.ti.com/cn/lit/gpn/ina226,INA226 支持报警功能的 36V、双向、超高精度、低侧/高侧、I2C 输出电流/功率监控器,INA226AIDGSR,MSOP-10
+24,1,ESP32-C3FH4,U37,QFN-32_L5.0-W5.0-P0.50-TL-EP3.7,,ESP32-C3FH4,ESPRESSIF(乐鑫),C2858491,LCSC,单片机(MCU/MPU/SOC),https://atta.szlcsc.com/upload/public/pdf/source/20231220/86199E4714F7A99F6AA9401EA48CDBDA.pdf,,ESP32-C3FH4,QFN-32-EP(5x5)
+25,1,HUSB238_002DD,U38,DFN-10_L3.0-W3.0-P0.50-BL-EP2.5,,HUSB238_002DD,Hynetek(慧能泰),C7471904,LCSC,USB转换芯片,https://atta.szlcsc.com/upload/public/pdf/source/20240407/14E2BCB22C39B22B34E48E1B6FC2FE3E.pdf,HUSB238是一款高度集成的USB PD受电端芯片（PD Sink，也叫PD诱骗芯片）。传输的额定功率可达100W。它兼容PD3.0 V1.3和Type-C V1.4。它还可以支持BC1.2 DCP、CDP和SDP和Apple 5V2.4A充电协议。这种方案也被称为桶形连接器替换(Barrel Connector Replacement)，旨在替代传统的桶形连接器和DC插座(DC JACK)。HUSB238已经获得USB-IF认证，TID3666。它可以用于具有传统桶形连接器或USB micro-B电源,HUSB238_002DD,DFN-10L(3x3)
+26,1,ME6217C33M5G,U42,SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR,,ME6217C33M5G,MICRONE(南京微盟),C427602,LCSC,线性稳压器(LDO),https://atta.szlcsc.com/upload/public/pdf/source/20190910/C427602_D4B9162A2E9D9EF57C60010DFDECEF37.pdf,输出类型:固定;最大输入电压:7V;输出电压:3.3V;最大输出电流:800mA;电源纹波抑制比(PSRR):65dB@(1kHz);输出极性:正极;,输入7V 输出3.3V 800mA,SOT-23-5
+27,1,嘉立创二维码5x5,U43,JLC-QRCODE-5x5,,,,,,,,,,
+28,1,RY8411,U44,SOT-23-6_L2.9-W1.6-P0.95-LS2.8-TL,,RY8411,RYCHiP(蕊源),C2935411,LCSC,DC-DC电源芯片,https://atta.szlcsc.com/upload/public/pdf/source/20211220/DB2E518D79CF9F576C855DA4549CDE87.pdf,,RY8411,SOT-23-6
+29,1,100uF,U46,CAP-TH_BD8.0-P3.50-D0.6-FD,100uF,HG1H107M0808PC,HONOR(荣誉),C5438869,LCSC,固态电容,https://atta.szlcsc.com/upload/public/pdf/source/20230323/E6B46A248FBB182638B68380B3289E6D.pdf,容值:100uF;精度:±20%;额定电压:50V;纹波电流:2.35A;等效串联电阻:42mΩ;,100uF ±20% 50V,"插件,D8xL8mm"
+30,1,REF3030AIDBZR,U47,SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR,,REF3030AIDBZR,TI(德州仪器),C38423,LCSC,电压基准芯片,https://www.ti.com/cn/lit/gpn/ref3020,输出类型:固定;输入电压:3.05V~5.5V;输出电压:3V;输出电流:25mA;精度:±0.2%;,REF3030AIDBZR,SOT-23
+31,1,UCC27517DBVR-JSM,U52,SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR,,UCC27517DBVR-JSM,JSMSEMI(杰盛微),C7432821,LCSC,栅极驱动芯片,https://atta.szlcsc.com/upload/public/pdf/source/20230626/A0A7CC31D59361862A89B500A59A7402.pdf,驱动配置:低边;负载类型:MOSFET;峰值灌电流:4A;峰值拉电流:4A;电源电压:5V~25V;,UCC27517DBVR,SOT-23-5
+32,1,LIS2DH12TR,U53,LGA-12_L2.0-W2.0-P0.50-BL,,LIS2DH12TR,ST(意法半导体),C110926,LCSC,姿态传感器/陀螺仪,https://atta.szlcsc.com/upload/public/pdf/source/20171014/C110926_15079752606891037920.pdf,"轴向:X,Y,Z;",LIS2DH12TR,LGA-12(2x2)
+33,1,USB Type-C 16P,USB2,USB-C-SMD,,,,,,,,,Type-C 母 卧贴,SMD
+34,1,40MHz,X1,CRYSTAL-SMD_4P-L2.0-W1.6,40MHz,7D040000I01,HD(浩都频率),C648973,LCSC,无源晶振,https://atta.szlcsc.com/upload/public/pdf/source/20220223/118C2648083ADD7FA58C5549E27EC941.pdf,晶振类型:贴片晶振;频率:40MHz;常温频差:±10ppm;外接负载电容:10pF;频率稳定度(全温):±20ppm;,40MHz ±10ppm 10pF,SMD2016-4P

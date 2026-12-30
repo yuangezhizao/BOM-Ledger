@@ -1,0 +1,30 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,6,0.1uF,"C1,C92,C110,C111,C116,C120",0402-MINI-NS,0.1uF,,,,,,,,,0402
+2,1,10uF,C86,0805-MINI-NS,10uF,,,,,,,,,0805
+3,3,22uF,"C117,C118,C119",0603-MINI-NS,22uF,,,,,,,,,0603
+4,1,B110WS,D1,SOD-323_L1.8-W1.3-LS2.5-RD_2,,B110WS,,C7461125,LCSC,,,,,SOD-323
+5,2,LBAT54BST5G,"D6,D7",0402-MINI-NS,,LBAT54BST5G,LRC(乐山无线电),C383179,LCSC,肖特基二极管,https://item.szlcsc.com/datasheet/LBAT54BST5G/356486.html,正向压降(Vf):240mV;直流反向耐压(Vr):30V;整流电流:200mA;,电压:30V 电流:0.2A,SOD-882
+6,1,SMAFJ36A,D9,SMAF_L3.5-W2.6-LS4.7-RD,,SMAFJ36A,晶导微电子,C382903,LCSC,静电和浪涌保护(TVS/ESD),https://item.szlcsc.com/datasheet/SMAFJ36A/356035.html,反向截止电压(Vrwm):36V;钳位电压:58.1V;峰值脉冲电流(Ipp):6.9A@10/1000us;峰值脉冲功率(Ppp):400W@10/1000us;击穿电压:44.2V;,TVS 36V截止 峰值浪涌电流：6.9A@10/1000us,SMAF
+7,1,FerriteBead_0603,FB1,0603-MINI-NS,,,,,,,,,,
+8,4,贴片圆螺母_M1.2+H1.5,"H1,H2,H3,H4",贴片圆螺母_M1.2,,,,,,,,M1.2 * ⌀2.3 * H1.5 + ⌀1.9 * H0.5,,
+9,4,贴片圆螺母_M1.2+H2.0,"H5,H6,H7,H8",贴片圆螺母_M1.2,,,,,,,,M1.2 * ⌀2.3 * H2.0 + ⌀1.9 * H0.5,,
+10,1,22uH,L5,IND-SMD_L2.5-W2.0_PSTMAA252012-220MB,22uH,PSTMAA252012-220MB,PROD(谱罗德),C45385210,LCSC,功率电感,https://item.szlcsc.com/datasheet/PSTMAA252012-220MB/47485669.html,电感值:22uH;精度:±20%;额定电流:1.2A;饱和电流(Isat):1.2A;类型:扁平线电感；一体成型电感;,22.0μH ±20% 1.2A,1008
+11,1,LCD-1.05inch,LCD1,LCD-1.05inch,,,,,,,,,,
+12,1,EM6K34T2CR,Q1,SOT-563-6_L1.6-W1.2-P0.5-LS1.6-BL,,EM6K34T2CR,ROHM(罗姆),C510328,LCSC,场效应管(MOSFET),https://item.szlcsc.com/datasheet/EM6K34T2CR/524145.html,数量:2个N沟道;漏源电压(Vdss):50V;连续漏极电流(Id):200mA;导通电阻(RDS(on)):1.6Ω@4.5V;耗散功率(Pd):120mW;阈值电压(Vgs(th)):800mV@1mA;,2个N沟道 耐压:50V 电流:200mA,SOT-563(SOT-666)
+13,1,SP2004KT7,Q3,SOT-723_L1.2-W0.8-P0.80-LS1.2-BL,,SP2004KT7,Siliup(矽普),C41354945,LCSC,场效应管(MOSFET),https://item.szlcsc.com/datasheet/SP2004KT7/43089322.html,数量:-;漏源电压(Vdss):20V;连续漏极电流(Id):700mA;导通电阻(RDS(on)):400mΩ@4.5V；550mΩ@2.5V;耗散功率(Pd):150mW;阈值电压(Vgs(th)):650mV@250uA;,小电流P型 MOSFET P沟道 耐压:20V 电流:700mA,SOT-723
+14,5,10K,"R1,R2,R4,R77,R92",0402-MINI-NS,10K,,,,,,,,,
+15,1,5mΩ,R3,R2512_1,5mΩ,,,,,,,,,
+16,2,5.1M,"R68,R69",0402-MINI-NS,5.1M,,,,,,,,,
+17,3,10R,"R81,R89,R90",0402-MINI-NS,10R,,,,,,,,,
+18,3,5.1K,"R83,R84,R91",0402-MINI-NS,5.1K,,,,,,,,,
+19,1,28K,R87,0402-MINI-NS,28K,,,,,,,,,
+20,1,8.45K,R88,0402-MINI-NS,8.45K,,,,,,,,,
+21,3,EVPAKE31A,"SW1,SW2,SW3",SW-TH_PANASONIC_EVPAKE31A,,EVPAKE31A,PANASONIC(松下),C569760,LCSC,轻触开关,https://atta.szlcsc.com/upload/public/pdf/source/20230111/5A533F4FA0F4DB44B973F42B55696777.pdf,电路结构:单刀单掷;按钮形状:矩形按钮;作用力:1.6N;安装方式:立贴;开关长度:3.9mm;开关宽度:2.9mm;开关高度:1.6mm;带支架:带支架;触点电流:20mA;额定电压(AC):-;额定电压(DC):15V;额定功率:-;绝缘电阻:100MΩ;带灯:-;机械寿命:50万次;,3.9*2.9*1.6mm 立贴 轻触开关,"SMD,2.9x3.9mm"
+22,1,CH32L103K8U6,U1,QFN32_4X4_1,,,,,,,,"RISC-V LMD-MCU, 96MHz, USB, Type-C/PD-5K1, CAN, OPA, lower power",,
+23,6,SMT 镀金铜片 方形 4*1.5*0.6mm,"U2,U4,U5,U6,U7,U8",SMT 镀金铜片 方形 4*1.5*0.6mm,,SMT 镀金铜片 方形 4*1.5*0.6mm,淘宝中通达五金,,,,,SMT 镀金铜片 方形 4*1.5*0.6mm,,
+24,1,INA226AIDGSR,U3,MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL,,INA226AIDGSR,TI(德州仪器),C49851,LCSC,电流感应放大器,https://www.ti.com/cn/lit/gpn/ina226,INA226 支持报警功能的 36V、双向、超高精度、低侧/高侧、I2C 输出电流/功率监控器,INA226AIDGSR,MSOP-10
+25,1,LMR16006XDDCR,U9,SOT-23-6,,LMR16006XDDCR,TI(德州仪器),C87080,LCSC,DC-DC电源芯片,https://www.ti.com/cn/lit/gpn/lmr16006,功能类型:降压型;输出类型:可调;工作电压:4V~60V;输出电压:765mV~55V;输出电流:600mA;,60V 0.6A 降压调节器,SOT-6
+26,1,AD-DTC114EM,U60,SOT-723_L1.2-W0.8-P0.40-LS1.2-BR,,AD-DTC114EM,CJ(江苏长电/长晶),C2975823,LCSC,数字晶体管,https://item.szlcsc.com/datasheet/AD-DTC114EM/3380475.html,"集射极击穿电压(Vceo):50V;集电极电流(Ic):100mA;耗散功率(Pd):100mW;直流电流增益(hFE):30@5mA,5V;",数字晶体管（内置电阻）,SOT-723
+27,1,LIS2DH12TR,U66,LGA-12_STM-M,,,,,,,,,,
+28,1,U261-241N-4BS60,USB1,USB-C-SMD_U261-241N-4BS60,,U261-241N-4BS60,XKB Connectivity(中国星坤),C319150,LCSC,USB连接器,https://atta.szlcsc.com/upload/public/pdf/source/20200227/C319150_AD2CD3943CA114D7AAA081193314EFA4.pdf,连接器类型:Type-C;标准:USB 3.1;公母:公;端口数量:1;触点数量:24P;安装方式:夹板;额定电流 - 电源:5A;触头材质:高导铜;触头镀层:金;工作温度范围:-40℃~+85℃;焊接温度(最大值):260℃;,Type-C 公 夹板,SMD
+29,1,U263-241N-4BQC14,USB2,USB-C-SMD_U263-241N-4BQC14,,U263-241N-4BQC14,XKB Connection(中国星坤),C2689689,LCSC,USB连接器,https://atta.szlcsc.com/upload/public/pdf/source/20211011/55983896347A475A1E1C31DEF018C2E1.pdf,连接器类型:Type-C;标准:-;公母:母;安装方式:-;触点数量:24P;端口数量:1;额定电流 - 电源:5A;触头材质:高导铜;触头镀层:金;工作温度范围:-40℃~+85℃;焊接温度(最大值):260℃;,Type-C 母,SMD

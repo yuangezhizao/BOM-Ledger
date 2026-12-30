@@ -1,0 +1,12 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,4,10uF,"C1,C2,C3,C4",C0603,10uF,GRM188R6YA106MA73D,muRata(村田),C194427,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20210128/C194427_FCA3640823207DDB58700A82F1A19B5F.pdf,容值:10uF;精度:±20%;额定电压:35V;材质(温度系数):-;,10uF ±20% 35V,0603
+2,1,1uF,C5,C0603,1uF,CL10A105KL8NNNC,SAMSUNG(三星),C478859,LCSC,Multilayer Ceramic Capacitors MLCC - SMD/SMT,https://atta.szlcsc.com/upload/public/pdf/source/20200102/C478859_0EBF0387113597ECF4C91C52A34CAFD4.pdf,容值:1uF;精度:±10%;额定电压:35V;材质(温度系数):-;,1uF ±10% 35V,0603
+3,1,KF2510-4AGW-GW,CN1,CONN-TH_4P-P2.54_CAX_KF2510-4AGW-GW,,KF2510-4AGW-GW,CAX(创都),C722747,LCSC,线对板/线对线连接器,https://atta.szlcsc.com/upload/public/pdf/source/20200903/C722719_349FB032BA69A16250788D6DAC1BEE3A.pdf,参考系列:-;间距:2.54mm;插针结构:1x4P;排数:1;每排PIN数:4;行距:-;公母:公型插针;安装方式:弯插;额定电流:3A;工作温度范围:-25℃~+85℃;,2.54mm 1x4P 弯插,"弯插,P=2.54mm"
+4,1,DC-044A-20A,DC-44A1,DC-IN-TH_DC-044A-20A,,DC-044A-20A,韩国韩荣,C129006,LCSC,AC/DC电源连接器,https://atta.szlcsc.com/upload/public/pdf/source/20210810/C8974B0AB7FDF70EB0A74D74746E6460.pdf,触点内径:2mm;触点外径:0.9mm;,DC座 内铁芯2.0 11.6mm*10.1mm,Through Hole
+5,2,cs,"PWMA1,PWMB1",cs,,,,,,,,,,
+6,1,100kΩ,R2,RES-ADJ-TH_RK09712200MY,100kΩ,,ALPSALPINE(阿尔卑斯阿尔派),,,可调电阻/电位器,https://atta.szlcsc.com/upload/public/pdf/source/20180613/C231763_9E66DA42F71BD8737D63C600D8EF512E.pdf,阻值:10kΩ;精度:±20%;,10kΩ ±20% 三件套,插件
+7,1,10kΩ,RVS1,R0603,10kΩ,0603WAF1002T5E,UNI-ROYAL(厚声),C25804,LCSC,贴片电阻,https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf,电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;,厚膜电阻 10kΩ ±1% 100mW,0603
+8,1,GP9101-F20K-L2H1-SW,U1,SOP-8_L5.0-W3.9-P1.27-LS6.0-BL,,GP9101-F20K-L2H1-SW,Guestgood(客益),C2837710,LCSC,ADC/DAC-专用型,https://atta.szlcsc.com/upload/public/pdf/source/20210611/C2837710_B55E2012AD9BA99B0BFF632E52DE3359.pdf,GP9101 0-VCC转PWM 20KHz L2H1,模拟信号转PWM信号,SOP8
+9,1,ME6203A50PG,U2,SOT-89_L4.5-W2.5-P1.50-LS4.2-BR,,ME6203A50PG,MICRONE(南京微盟),C94056,LCSC,线性稳压器(LDO),https://atta.szlcsc.com/upload/public/pdf/source/20170116/1484561288466.pdf,输出类型:固定;输出极性:正;输出通道数:1;最大输入电压:30V;输出电压:5V;压差:-;输出电流:100mA;电源纹波抑制比(PSRR):40dB@(1kHz);,正 Vin=30V Vout=5V 100mA 40dB@(1kHz),SOT-89
+10,1,HUSB238-002D,U10,TDFN-10_L3.0-W3.0-P0.50-BL-EP,,HUSB238-002D,,C2765038,LCSC,,,,HUSB238-002D,TDFN-10_L3.0-W3.0-P0.50-BL-EP
+11,1,TYPE-C16PIN,USB1,USB_C-SMD_TYPE_C16PIN,,TYPE-C16PIN,SHOU HAN,C393939,LCSC,,,,,
