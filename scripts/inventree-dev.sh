@@ -11,7 +11,7 @@ if [[ $# -ne 1 ]]; then
   exit 2
 fi
 inventree_dir=$1
-inventree_tag=1.7.6
+inventree_tag=1.8.0
 
 mkdir -p "$inventree_dir"
 cd "$inventree_dir"
@@ -26,6 +26,9 @@ if [[ ! -e .env || ! -e docker-compose.yml || ! -e Caddyfile ]] || ! grep -Fqx "
     printf '%s\n' "inventree-dev: INVENTREE_TAG line not found in the downloaded .env" >&2
     exit 1
   fi
+  # Since 1.8.0 a new instance only accepts the host of INVENTREE_SITE_URL. Also allow the proxy's own health check (127.0.0.1) and
+  # the runtime image, which reaches the server directly (inventree-server). .cursor/inventree-tailscale.sh overrides this list on Cloud Agents.
+  printf '%s\n' 'INVENTREE_ALLOWED_HOSTS=localhost,127.0.0.1,inventree-server' >> .env.part
   # Development-only admin, created on start; production uses `invoke superuser` (docs/deploy.md §1).
   printf '%s\n' 'INVENTREE_ADMIN_USER=admin' 'INVENTREE_ADMIN_PASSWORD=dev-admin-pass' 'INVENTREE_ADMIN_EMAIL=admin@example.com' >> .env.part
   for f in docker-compose.yml Caddyfile .env; do

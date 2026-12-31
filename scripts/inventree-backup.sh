@@ -34,6 +34,7 @@ content_hash() {
   docker compose exec -T inventree-db sh -c 'pg_dump --data-only --username="$POSTGRES_USER" \
     --exclude-table-data="django_q_*" --exclude-table-data=django_session --exclude-table-data=usersessions_usersession \
     --exclude-table-data="exchange_*" --exclude-table-data="common_notification*" --exclude-table-data=error_report_error \
+    --exclude-table-data=common_apicallrecord \
     "$POSTGRES_DB" 2>/dev/null' |
     awk '/^COPY public\.common_inventreesetting / { setting = 1 } /^\\\.$/ { setting = 0 }
       /^(--|\\restrict|\\unrestrict|SELECT pg_catalog\.setval)/ { next }

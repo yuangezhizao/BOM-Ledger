@@ -157,6 +157,24 @@ def test_reimport_writes_nothing(inv):
     r = run(inv, orders, rows)
     assert inv.writes == []
     assert (r.lines, r.orders_created, r.states_updated, r.parameters_written) == (3, 0, 0, 0)
+    assert r.parameters_skipped == {}
+
+
+def test_a_completed_order_reports_missing_parameters_and_the_rest_is_imported(inv):
+    run(inv, [order(), order("1003")], [row()])
+    late = [order(no, courier="中通快递", tracking_no="78001") for no in ("1001", "1003")]
+    r = run(inv, [*late, order("1002", lines=[line("2")])], [row(), row("2", code="C82")])
+    assert r.parameters_skipped == {no: ["快递公司", "快递单号"] for no in ("1001", "1003")}
+    assert "快递公司" not in inv.params("1001")
+    assert (r.orders_received, inv.po("1002")["status"]) == (1, COMPLETE)
+
+
+def test_an_order_cancelled_in_inventree_is_left_alone(inv):
+    run(inv, [order(status="卖家已发货")], [row()])
+    inv.po("1001")["status"] = CANCELLED_PO
+    inv.writes.clear()
+    r = run(inv, [order(courier="中通快递", tracking_no="78001")], [row()])
+    assert (inv.writes, r.parameters_skipped, r.orders_received) == ([], {}, 0)
 
 
 def test_existing_parts_are_reused_unchanged(inv):

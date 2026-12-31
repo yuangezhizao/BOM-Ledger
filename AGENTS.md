@@ -21,12 +21,12 @@
 ## 开发与测试
 
 - Python 用系统的 3.12，虚拟环境在仓库根目录的 `.venv`，Cloud Agent 的 `install` 已装好开发依赖；分支改了 `pyproject.toml` 时重跑 `.venv/bin/pip install -e ".[dev]"`。
-- 一次性 InvenTree 1.7.6 在 Cloud Agent 启动时自动运行，API 地址 `http://localhost`（[`.cursor/AGENTS.md`](.cursor/AGENTS.md)）；不在 Cloud Agent 中时按 README「开发」自建。
-- 运行全部测试（取令牌的 `name` 必须唯一，原因见 [`tests/README.md`](tests/README.md) §1；不设置这三个变量时只跑单元测试）：
+- 一次性 InvenTree 1.8.0 在 Cloud Agent 启动时自动运行，API 地址 `http://localhost`（[`.cursor/AGENTS.md`](.cursor/AGENTS.md)）；不在 Cloud Agent 中时按 README「开发」自建。
+- 运行全部测试（不设置这三个变量时只跑单元测试；令牌见 [`tests/README.md`](tests/README.md) §1）：
 
 ```bash
 export INVENTREE_API_HOST=http://localhost BOM_LEDGER_TEST_INSTANCE=1
-export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/api/user/token/?name=agent-$(date +%s%N)" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+export INVENTREE_API_TOKEN=$(.venv/bin/python scripts/inventree-token.py)
 .venv/bin/pytest -q -W error::DeprecationWarning
 ```
 

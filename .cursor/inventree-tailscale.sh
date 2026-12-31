@@ -12,6 +12,8 @@ override="$inventree_dir/docker-compose.override.yml"
 
 # Caddy 只响应 INVENTREE_SITE_URL 中的主机名，代理改为 "http://"（80 端口的任意主机名），与 docs/deploy.md §1 相同。
 # 主机名与 SITE_URL 不同时 InvenTree 的网页返回 INVE-E7，除非可信来源多于一项且其中有它；通配只匹配子域名。
+# 1.8.0 起新实例还要在允许的主机名中列出它，否则返回 400；这里覆盖 .env 中的，前三个与 scripts/inventree-dev.sh 相同，.ts.net 匹配全部子域名
+# （docs/superpowers/specs/2026-12-29-inventree-1.8.0-upgrade-design.md §3.3）。
 write_override() {
   printf '%s\n' \
     'services:' \
@@ -21,14 +23,16 @@ write_override() {
     '  inventree-server:' \
     '    environment:' \
     "      INVENTREE_TRUSTED_ORIGINS: \"$1\"" \
+    "      INVENTREE_ALLOWED_HOSTS: \"$2\"" \
     > "$override.part"
   chown ubuntu:ubuntu "$override.part"
   mv "$override.part" "$override"
 }
 
 origins='http://localhost,http://*.ts.net'
+hosts='localhost,127.0.0.1,inventree-server,.ts.net'
 if [[ "${1-}" == "--static" ]]; then
-  write_override "$origins"
+  write_override "$origins" "$hosts"
   printf '%s\n' "inventree-tailscale: override written (${origins})"
   exit 0
 fi
@@ -42,7 +46,8 @@ if [[ -z "$ts_ipv4" || -z "$ts_short" ]]; then
   exit 1
 fi
 origins="${origins},http://${ts_ipv4},http://${ts_short}"
-write_override "$origins"
+hosts="${hosts},${ts_ipv4},${ts_short}"
+write_override "$origins" "$hosts"
 cd "$inventree_dir"
 docker compose up -d --wait --wait-timeout 300 inventree-server
 printf '%s\n' "inventree-tailscale: complete (${origins})"

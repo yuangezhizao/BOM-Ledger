@@ -1,6 +1,6 @@
 # BOM-Ledger — Cloud Agent 环境镜像（自建 Ubuntu 24.04 方案 / environment.json 引用本文件）
 #
-# 目标：把开发环境「代码化」，不依赖任何人的个人快照（Personal snapshot）；从使用本配置的 Environment Build 启动的 Cloud Agent（.cursor/AGENTS.md「生效条件」），开机即有装好开发依赖的 .venv 与运行中的一次性 InvenTree 1.7.6（.cursor/install.sh、.cursor/start-inventree.sh）。
+# 目标：把开发环境「代码化」，不依赖任何人的个人快照（Personal snapshot）；从使用本配置的 Environment Build 启动的 Cloud Agent（.cursor/AGENTS.md「生效条件」），开机即有装好开发依赖的 .venv 与运行中的一次性 InvenTree（.cursor/install.sh、.cursor/start-inventree.sh）。
 #
 # 说明：
 # - 本文件定义 Cloud Agent 的开发 VM；仓库根目录的 Dockerfile 是 bom-ledger 的运行镜像，两者用途不同（docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md §3.6）。

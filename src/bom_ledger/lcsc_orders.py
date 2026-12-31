@@ -162,7 +162,7 @@ def _text(value) -> str:
 
 
 def read_order_files(paths: list[Path]) -> list[OrderLine]:
-    """合并多份导出；同一订单整张取自进度最高的一份（从高到低为已签收、已取消、已发货、其他），进度相同时取后读的文件，旧导出因此不会让订单回退。
+    """合并多份导出；同一订单整张取自进度最高的一份（从高到低为已签收并开票、已取消、已签收、已发货、其他），进度相同时取后读的文件，旧导出因此不会让订单回退。
 
     不按行合并：在途时部分退款或缺货后，新导出的数量会变小或少几行，按行合并会把旧导出的行也留下（spec 2026-12-25 §2.1）。
     """
@@ -177,11 +177,13 @@ def read_order_files(paths: list[Path]) -> list[OrderLine]:
     return [line for lines in merged.values() for line in lines]
 
 
-def _progress(lines: list[OrderLine]) -> tuple[bool, bool, bool]:
+def _progress(lines: list[OrderLine]) -> tuple[bool, bool, bool, bool]:
     """一张订单的进度；只取消了部分商品时看没取消的，全部取消才算已取消。"""
     active = [line for line in lines if line.status != CANCELLED]
     return (
-        any(line.received_at is not None for line in active),
+        any(line.received_at is not None and line.invoice_no for line in active),
+        # 签收后还没开票的没有收货，之后整单取消要能取消掉
         not active,
+        any(line.received_at is not None for line in active),
         any(line.status == SHIPPED for line in active),
     )

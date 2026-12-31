@@ -9,14 +9,14 @@
 ```bash
 .venv/bin/pytest -q
 export INVENTREE_API_HOST=http://localhost
-export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/api/user/token/?name=pytest-$(date +%s%N)" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+export INVENTREE_API_TOKEN=$(.venv/bin/python scripts/inventree-token.py)
 export BOM_LEDGER_TEST_INSTANCE=1
 .venv/bin/pytest -q
 ```
 
 - 第一次运行只跑单元测试，集成测试显示为 skipped；设置三个环境变量后，同一条命令连同集成测试一起运行。
 - CI 在 runner 上用 `scripts/inventree-dev.sh` 起一次性实例运行同一条命令，集成测试有一个 skipped 即失败（`.github/AGENTS.md`）。
-- 取令牌要带唯一的 `name`：不带时只有第一次返回令牌，之后返回 `["Token is not newly created."]`。
+- 取令牌用 `scripts/inventree-token.py`，它以开发用的管理员登录 `INVENTREE_API_HOST`，令牌一年后到期。名称每次不同：再次请求同一名称时旧的令牌立即失效，两边同时测试会互相顶掉。1.8.0 的新实例不能再用 `curl -u` 取令牌。
 - Cursor Cloud Agent 中实例已自动运行，地址同上（根目录的 `AGENTS.md`）；自建实例时 Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络可能不通（PR1 plan 附录 A.3）。
 - 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
 - 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中；其中的 ruff 用于格式化与 Lint，不参与测试。
@@ -46,6 +46,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
 | `unit/test_config.py` | `config.py` |
+| `unit/test_token_script.py` | 仓库根目录的 `scripts/inventree-token.py` |
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
 | `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
@@ -62,7 +63,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 
 公共代码：
 
-- `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上；`fee_row()` 生成一行运费。
+- `conftest.py`：`order_row()` 按立创导出的列生成一行，其余列以列名作关键字参数补上，已签收的默认带发票号；`fee_row()` 生成一行运费。
   - 夹具 `order_file`：完整的导出，含合计行、SO-T1 之后 3 元的运费行与一张已取消的订单。
   - 夹具 `make_order_file`：按给定的行写一份最简导出。
   - `bom_row()` 与夹具 `make_bom`：按给定的行写一份嘉立创 EDA 导出的 BOM 或整理表。
@@ -75,7 +76,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_lcsc_orders.py`：订单明细解析。
   - 跳过合计行，费用行不产出商品行；保留已取消的行，读出签收日期。
   - 短行缺失的单元格按空值处理；`.xls` 与 `.xlsx` 读出的结果相同。
-  - 多份导出重叠时，整张订单取进度最高的一份（含取消），进度相同取后读的文件；新导出的数量变小或少几行时，不留下旧导出的行。
+  - 多份导出重叠时，整张订单取进度最高的一份（含取消），都已签收时取有发票号的，没有发票号的不如已取消的，进度相同取后读的文件；新导出的数量变小或少几行时，不留下旧导出的行。
   - 同一份导出中内容相同的多行都保留。
   - 只取消了部分商品的订单，进度看没取消的商品，全部取消才算已取消。
   - 同一订单只有一部分商品签收时报错，指出文件与订单；已取消的行不算。
@@ -87,7 +88,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 读取 `.xls` 的第一个工作表；读取 `.xlsx` 后关闭工作簿；空值判断。
   - 不是工作簿或已损坏的文件（截断的 `.xls`、普通 zip、缺工作簿的 OOXML、工作表 XML 截断）报错并指出文件。
   - 文件不存在时照常抛出 `FileNotFoundError`。
-- `test_order_states.py`：立创状态文字到自定义状态名的换算：已签收的不设状态，已发货未签收的记为「已发货（未签收）」，其余沿用状态文字。
+- `test_order_states.py`：立创状态文字到自定义状态名的换算：已签收且有发票号的不设状态，没有发票号的记为「已签收（待开票）」，已发货未签收的记为「已发货（未签收）」，其余沿用状态文字。
 - `test_orders_sync.py`：导入的编排。
   - 新建、幂等、旧导出不写入、自定义状态之间的转换。
   - 同一订单中 C 编号相同的两行建为两条采购单行，共用一个零件；替身与 InvenTree 一样，默认把同一零件的行合并。
@@ -98,10 +99,13 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 手工收过货的：几行内容相同时先保留收过的；多收，或订单已取消时报错。
   - 剩下的商品都已手工收过时完成采购单；收货前发现商品行被另一个导入改过，或期间手工多收时报错、不收货。
   - 更新商品行时，在每一次写入的前后各中断一次，再导入的结果与不中断时相同。
+  - 已签收但没有发票号时不收货并列出订单，开票后写参数、收货一次；一行有发票号即算整单已开票，只有开票时间的不算。等待期间手工收过货的不重复收。
+  - 采购单上已有签收日期时，单独导入以前未签收的导出不改这张订单、不建零件，状态没写成或被改过时也是；手工多收时仍报错。
   - 收货数量的精度、分类名截断。
   - 新零件建制造商零件与「封装」参数；已有零件补供应商零件时沿用已有的制造商零件。
-  - 订单级信息写成采购单参数与 `start_date`，收货批号为订单编号；已完成的采购单只补缺的参数，InvenTree 中已取消的不写。
+  - 订单级信息写成采购单参数与 `start_date`，收货批号为订单编号；已完成的采购单不再写参数，列出缺的，其他订单照常导入；InvenTree 中已取消的不写。
   - 运费附加行在下单前写入，发货后补快递单号，退回运费时删去，收货后不再改；带运费与参数的重复导入不写入。
+- `test_token_script.py`：`scripts/inventree-token.py` 只打印令牌，不用环境变量中的旧令牌；默认每次用不同的名称，也可以指定；取到的不可用时说明原因，不泄露响应。
 - `test_config.py`：环境变量校验；令牌含可见 ASCII 以外的字符时报错，报错不含令牌；`Settings` 的 repr 不含令牌。
 - `test_inventree_client.py`：
   - 请求失败时错误信息不含令牌。
@@ -111,7 +115,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
   - 403 时提示该用哪个账号的令牌。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容；`import-bom` 逐字核对输出，按索引的顺序导入，全部核对完才连接 InvenTree。
+- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；`import-orders` 列出等发票的订单；两者都列出已完成的采购单没有写入的参数；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容；`import-bom` 逐字核对输出，按索引的顺序导入，全部核对完才连接 InvenTree。
 - `test_bom_sheet.py`：读原始导出与整理表；空表、同名的列、缺「选用」「备注」时报错，编号与值对不上的当作没有编号，行尾省略空单元格的也能读。
   - 按列名读，列的位置可以挪动；「选用」接受几种分隔符，`none` 之类的不当作编号；数字读成文字。
   - 「选用」写了别的内容、数量不是正整数、认不出是什么料、缺列时报错，指出文件与行号。
@@ -138,7 +142,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；同一订单在一份或多份 HAR 中重复时取进度更高的一份，不认识的状态留给导入时报错；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
 - `test_eda_search.py`：结果写进本机缓存；请求失败时不缓存，连续失败 3 次后不再请求。
 - `test_taobao_map.py`：从标题与款式提取型号与每件个数；只有型号完全一致且唯一时预填编号，标题像板子时只认立创分类也是板子的；再次运行不改作者填过的列，查询失败后重查也只填空着的列、不查跳过的；`TB` 换成的编号（`SKU-`、`SUB-` 或没有后缀）只由商品与款式决定，与行的顺序无关；商品 ID 与 skuId 以链接中的为准，GBK 编码也能读，单元格中的换行读成空格，表头或链接损坏时报错。
-- `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；同一商品的两行不合并，各自保留单价；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货的改动或取消时报错，收货前发现商品行被另一个导入改过时不收货；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错。
+- `test_taobao_sync.py`：各行金额与运费之和恒等于实付，不出现负数；数量为实际个数；跳过与退款的行不入账；淘宝与天猫各是一个供应商；没核对完的订单整单不导入；已有零件不改；同一商品的两行不合并，各自保留单价；收货到对应表的抽屉；在途、收货、关闭之间的转换；在途时退款或对应表改动后先改商品行再收货，中断后能接着改完，全部退款时取消，已手工收过货的改动或取消时报错，收货前发现商品行被另一个导入改过时不收货；同一编号的空列取其他行的值；重复导入不写入；未知状态与库位在写入订单前报错；已完成的采购单不再写参数，列出缺的，其他订单照常导入；InvenTree 中已取消的不动。
 - `test_taobao_archive.py`：只归档交易成功且核对完的订单，每个账号一个文件，按时间升序，列以淘宝导出的列开头、顺序不变；整单的金额只写在第一行，金额都是两位小数；`parts.csv` 每个编号一行，各账号合并统计，列出买过的店铺，型号等空列取其他行的值；不出现跳过的商品、快递单号与 `mi_id`；重复运行不改文件；内容不同，或已归档的订单不再有入账的商品时报错，较旧的导出不影响。
 - `test_image_sources.py`：网络请求用替身。
   - 立创先查国内站的手机版接口，没有时查网页用的接口，都明确没有时才用国际站，文件名标明来自哪个站；返回别的编号时不采用；国内站连不上或接口返回 404 时不换国际站；被限流时等两分钟再查，等几次仍不行就不再查。
@@ -152,7 +156,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 - `test_barcodes.py`：导入一张合成的已签收订单后，合成的立创袋码打开该库存项，`<订单编号>-ZH` 打开该采购单，InvenTree 自带的库位码照旧可用；计数为 0 后库存项仍在、写了 `stocktake_date`，不在「在库」列表中；标签的二维码打开对应库位；`labels` 写出单个库位与全部抽屉的文件，库位不存在时报错。
 - `test_orders.py`：
   - 导入可重复执行，已取消的订单不建采购单。
-  - 未签收订单带自定义状态且不收货；签收后收货到待分拣区。
+  - 未签收订单带自定义状态且不收货；签收后收货到待分拣区；签收后没有发票号的等开票后再收货。
   - 重新导入旧导出不改动已完成的采购单。
   - 同一零件的两行不合并，各自保留单价。
   - 在途时缺货：数量变小、少一行，签收后库存等于实发的数量。
@@ -160,7 +164,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 一件手工收过、另一件退款后，采购单完成；单价多于 6 位小数时重复导入不改商品行。
   - 遗留的待下单采购单使导入报错。
   - 自定义状态随立创状态变化；立创取消后采购单为已取消，且只取消一次。
-  - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后只补缺的参数。
+  - 制造商零件、封装参数、采购单参数、运费附加行与收货批号；运费随导出变化直到收货，收货后多出的参数不写入，只列出来。
 - `test_taobao.py`：用 `bom-ledger` 账号的令牌导入淘宝与立创的订单，采购单的创建者是它；在途时退款的商品不收货，全部退款的采购单取消；两个账号可重复创建；`bom-ledger` 能改 BOM，不能管理账号，也不能删库位。
 - `test_bom.py`：用 `bom-ledger` 账号从首次导入到买齐：装配件、参数、备注、替代料与缺料，再导入时各对象不变，买齐后标为已验证，改数量后重新标记，改版后旧的不动；「项目号」按数值排序；主图与附件能上传，再导入不重复上传；中断后立即再运行时验证状态正确；两个编号的零件与没有下单的采购单不使缺料少报；作者写的备注与链接不改。
 - `test_images.py`：用 `bom-ledger` 账号上传 jpg 与 webp，文件名含编号；再运行不改已有的图；不是图片的内容被拒绝。
