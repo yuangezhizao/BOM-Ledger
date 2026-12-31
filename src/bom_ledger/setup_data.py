@@ -4,12 +4,13 @@ from bom_ledger.inventree_client import Client, InvenTreeError
 
 INBOX, CABINET, BAGS = "待分拣区", "元件柜", "项目袋"
 LCSC_SUPPLIER = "立创商城"
-COMPONENT_ROOT = "元件"
+COMPONENT_ROOT = "元器件"
 # 两个元件柜：(柜, ((列, 抽屉数, 抽屉高 cm), …))，抽屉从上往下编号（spec 2026-12-22 §2.1、Q3）。
 CABINET_LAYOUT = (("A", (("L", 18, 4), ("R", 9, 8))), ("B", (("L", 9, 8), ("R", 9, 8))))
 SIDES = {"L": "左", "R": "右"}
 PLUGIN_SLUG = "bom-ledger-barcodes"
 CURRENCY = "CNY"
+UPLOAD_LIMIT_MB = 30
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ def ensure_supplier(client: Client, name: str, website: str = "") -> int:
 
 
 def ensure_basics(client: Client) -> Basics:
-    """幂等创建 spec §3.2 的库位树、立创商城供应商与元件分类根节点。"""
+    """幂等创建 spec §3.2 的库位树、立创商城供应商与「元器件」分类根节点。"""
     return Basics(
         inbox=ensure_location(client, INBOX),
         cabinet=ensure_location(client, CABINET),
@@ -117,6 +118,15 @@ def ensure_currency(client: Client) -> bool:
         return False
     client.patch(path, {"value": CURRENCY})
     return True
+
+
+def ensure_upload_limit(client: Client) -> int:
+    """单个文件的上限至少 30 MB，返回现在的值；默认 10 MB，彩色丝印的 PCB 仿真图传不上去。已经更高时不改。"""
+    path = "settings/global/INVENTREE_UPLOAD_MAX_SIZE/"
+    limit = int(client.get(path)["value"])
+    if limit < UPLOAD_LIMIT_MB:
+        client.patch(path, {"value": UPLOAD_LIMIT_MB})
+    return max(limit, UPLOAD_LIMIT_MB)
 
 
 def keep_depleted_stock(client: Client) -> int:

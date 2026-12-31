@@ -9,7 +9,7 @@
 ```bash
 mkdir -p ~/inventree && cd ~/inventree
 for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
-# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.7.6
+# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.7.6，另加一行 INVENTREE_TIMEZONE=Asia/Shanghai
 cat > docker-compose.override.yml <<'YAML'
 services:
   inventree-proxy:
@@ -22,6 +22,7 @@ docker compose up -d
 ```
 
 - 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.7.6，升级前先在一次性实例上跑集成测试。
+- 时区要在盘点之前设好：InvenTree 默认用 UTC，北京时间 0–8 点盘点时，盘点日期会记成前一天。已有的实例在 `.env` 中加上这一行，再运行 `docker compose up -d`。
 - `invoke superuser` 交互式创建管理员账号；官方 `.env` 里的 `INVENTREE_ADMIN_*` 默认是注释掉的，不建账号就无法登录，也取不到 API 令牌。
 - 服务器：cn-tx-bj3-c9 是腾讯云轻量应用服务器（CentOS Stream 9），已装 Docker 29.9.2。
 - 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
@@ -48,7 +49,7 @@ docker compose up -d
 | --- | --- | --- |
 | `admin`（`invoke superuser` 建的管理员） | 第一次运行 `setup` 与 `accounts` | 超级管理员 |
 | 自己的账号 | App 与网页中的全部操作，含运维 | 超级管理员 |
-| `bom-ledger` | `import-orders`、`import-taobao`、`import-images` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
+| `bom-ledger` | `import-orders`、`import-taobao`、`import-images`、`import-bom` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
 
 SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `admin` 的令牌，不要从外部经公网发送用户名与密码：
 

@@ -5,6 +5,10 @@ import click
 from bom_ledger import __version__
 from bom_ledger.accounts import IMPORTER, ensure_accounts
 from bom_ledger.archive import archive_orders
+from bom_ledger.boards import Board, board_for, check_accounts, read_boards
+from bom_ledger.bom_archive import archive_bom
+from bom_ledger.bom_sheet import prepare_bom, read_bom
+from bom_ledger.bom_sync import BomSyncResult, check_board, read_parts, sync_bom
 from bom_ledger.config import ConfigError, load_settings
 from bom_ledger.eda_search import EdaSearch
 from bom_ledger.image_sources import LcscImages, TaobaoImages
@@ -21,6 +25,7 @@ from bom_ledger.setup_data import (
     ensure_currency,
     ensure_drawers,
     ensure_plugin,
+    ensure_upload_limit,
     keep_depleted_stock,
 )
 from bom_ledger.taobao_archive import archive_taobao
@@ -47,12 +52,12 @@ class _Group(click.Group):
 @click.group(cls=_Group)
 @click.version_option(__version__, prog_name="bom-ledger")
 def main():
-    """OSHWHub 复刻项目的物料台账：立创商城与淘宝订单 → InvenTree。"""
+    """OSHWHub 复刻项目的物料台账：立创商城与淘宝订单、嘉立创 EDA 的 BOM → InvenTree。"""
 
 
 @main.command()
 def setup():
-    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币（可重复执行）。"""
+    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币，上传上限调到 30 MB（可重复执行）。"""
     client = _client()
     b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
@@ -60,8 +65,10 @@ def setup():
     ensure_plugin(client)
     changed = keep_depleted_stock(client)
     ensure_currency(client)
+    limit = ensure_upload_limit(client)
     click.echo(
-        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，默认货币 {CURRENCY}"
+        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，"
+        f"默认货币 {CURRENCY}，单个文件最大 {limit} MB"
     )
 
 
@@ -195,6 +202,120 @@ def import_images(files, images):
         click.echo(f"没有图，可以在 App 中补拍：{'、'.join(r.missing)}")
     if r.failed:
         click.echo(f"没取到，再运行一次：{'、'.join(r.failed)}")
+
+
+_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
+
+
+@main.command("prepare-bom")
+@click.argument("raw", type=_FILE)
+@click.option("--out", required=True, type=click.Path(dir_okay=False, path_type=Path), help="整理表，已存在时不覆盖。")
+@click.option("--from", "old", type=_FILE, help="以前的整理表，按位号带回其中填过的内容。")
+def prepare_bom_command(raw, out, old):
+    """由嘉立创 EDA 导出的 BOM 生成整理表，加上「选用」「备注」两列供填写（不连接 InvenTree）。"""
+    r = prepare_bom(raw, out, old)
+    click.echo(f"整理表 {r.rows} 行，带回 {r.carried} 行")
+    if r.lost:
+        click.echo("没有带回来，要重新确认：")
+        for text in r.lost:
+            click.echo(f"  {text}")
+
+
+_BOARDS = click.option("--boards", default=Path("bom/boards.csv"), type=_FILE, help="板子的索引，默认 bom/boards.csv。")
+
+
+@main.command("archive-bom")
+@click.argument("files", nargs=-1, required=True, type=_FILE)
+@_BOARDS
+@click.option(
+    "--out", default=Path("bom"), type=click.Path(file_okay=False, path_type=Path), help="归档目录，默认 bom/。"
+)
+def archive_bom_command(files, boards, out):
+    """把下过单的板的原始导出转成 CSV，每块板一个文件（不连接 InvenTree）。"""
+    r = archive_bom(list(files), read_boards(boards), out)
+    click.echo(f"归档 {r.written + r.unchanged} 份，新写入或改动 {r.written}，相同 {r.unchanged}")
+
+
+def _account_names(ctx, param, values) -> dict[int, str]:
+    names = {}
+    for value in values:
+        number, _, name = value.partition("=")
+        if not number.isdecimal() or not name.strip():
+            raise click.BadParameter(f"「{value}」应写成 编号=收货人，如 1=张三")
+        names[int(number)] = name.strip()
+    return names
+
+
+@main.command("import-bom")
+@click.argument("files", nargs=-1, required=True, type=_FILE)
+@click.option(
+    "--account",
+    "names",
+    multiple=True,
+    callback=_account_names,
+    help="嘉立创账号的编号与收货人，如 1=张三，可以给几个；索引是公开的，只写编号。",
+)
+@_BOARDS
+@click.option(
+    "--images",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="PCB 仿真图的目录，文件名为 <编号>_<下单日期>_<订单号>_顶视图.png 与 底视图.png；已有的不覆盖。",
+)
+@click.option("--sets", default=5, show_default=True, type=click.IntRange(min=1), help="按做几套算缺料。")
+def import_bom_command(files, names, boards, images, sets):
+    """导入整理表并列出缺料；几份一起给时，按索引的顺序（首次下单的时间）导入。可重复执行，以整理表为准。"""
+    index = read_boards(boards)
+    sheets: dict[Board, Path] = {}
+    for path in files:
+        board = board_for(index, path)
+        if board in sheets:
+            raise ValueError(f"{path}：两份整理表都是 {board.ipn}，只给一份")
+        sheets[board] = path
+    check_accounts(list(sheets), names)
+    rows = {board: read_bom(sheets[board]) for board in index if board in sheets}
+    client = _client()
+    parts = read_parts(client)
+    for board, bom in rows.items():
+        # 每块板都能导入才开始写，免得写了一半才报错
+        check_board(client, board, bom, parts, images)
+    for number, (board, bom) in enumerate(rows.items()):
+        if number:
+            click.echo()
+        r = sync_bom(client, parts, board, bom, sets, names, images)
+        _show_bom(board, r, sets)
+        if r.pictures:
+            click.echo(f"已上传图片 {r.pictures} 张")
+        if r.missing_pictures:
+            click.echo(f"没有找到图片：{'、'.join(r.missing_pictures)}")
+
+
+def _show_bom(board: Board, r: BomSyncResult, sets: int) -> None:
+    click.echo(
+        f"{board.ipn} | {board.name} | {board.revision}：BOM {r.lines} 行，新增 {r.added}，改动 {r.changed}，删去 {r.removed}"
+    )
+    click.echo(f"已导入的料，现有库存够做 {r.buildable} 套")
+    if r.short:
+        click.echo(f"按 {sets} 套，缺 {len(r.short)} 种：")
+        for s in r.short:
+            click.echo(
+                f"  {s.line.buy} {s.line.label}：需要 {s.need}，库存 {s.stock.normalize():f}，"
+                f"在途 {s.ordering.normalize():f}，缺 {s.short.normalize():f}"
+                f"{f'（{s.taken.normalize():f} 已分给别的行）' if s.taken else ''}"
+            )
+    for title, unbought in (
+        ("还没有买过，每套要用：", [u for u in r.unbought if u.code]),
+        ("没有编号，在整理表中补上再导入：", [u for u in r.unbought if not u.code and not u.doubt]),
+        ("编号与值对不上，在「选用」中填对的再导入：", [u for u in r.unbought if not u.code and u.doubt]),
+    ):
+        if unbought:
+            click.echo(title)
+        for u in unbought:
+            where = f"（{','.join(u.designators)}）" if u.designators else ""
+            click.echo(
+                f"  {f'{u.code} ' if u.code else ''}{u.label} ×{u.quantity}{where}{''.join(f'，{text}' for text in (u.doubt, u.remark) if text)}"
+            )
+    if not r.short and not r.unbought:
+        click.echo("不缺料")
 
 
 def _label(loc: dict) -> Label:

@@ -1,6 +1,6 @@
 # BOM-Ledger
 
-OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本把立创商城与淘宝的订单导入 InvenTree 作为库存账的起点，并支持用手机扫码做期初盘点、登记元件柜的抽屉；BOM 齐套、项目预留与 Jira 写回在后续版本实现。InvenTree 是库存账的唯一来源，本工具不保存库存数量。
+OSHWHub（立创开源硬件平台）复刻项目的物料台账。当前版本把立创商城与淘宝的订单导入 InvenTree 作为库存账的起点，支持用手机扫码做期初盘点、登记元件柜的抽屉，并导入 BOM、列出缺料；自动找替代料、项目预留与 Jira 写回在后续版本实现。InvenTree 是库存账的唯一来源，本工具不保存库存数量。
 
 部署与开发都由两部分组成：
 
@@ -37,6 +37,8 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | 打印抽屉标签 | `bom-ledger labels --small --out labels/`，在咕咕机 App 中打印 PNG，剪开贴到抽屉把手上 | [期初盘点](docs/stocktake.md) |
 | 期初盘点 | 用 App 扫抽屉标签、再连续扫袋子 | [期初盘点](docs/stocktake.md) |
 | 补商品图片 | 导入新订单后，`bom-ledger import-images --images <目录>` | [采购订单](docs/orders.md) |
+| 归档 BOM | PCB 下单后在 `bom/boards.csv` 加一行，`bom-ledger archive-bom <原始导出>`，提交 `bom/` 的改动 | [BOM](docs/bom.md) |
+| 导入 BOM、看缺料 | `bom-ledger prepare-bom` 生成整理表，填好后 `bom-ledger import-bom <整理表…>`；买到新料后再运行一次 | [BOM](docs/bom.md) |
 | 淘宝采购 | 导出订单，`bom-ledger match-taobao` 生成对应表，核对后 `import-taobao`、`archive-taobao` | [采购订单](docs/orders.md) |
 
 ## 文档
@@ -45,6 +47,7 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | --- | --- |
 | [`docs/deploy.md`](docs/deploy.md) | 在服务器上部署 InvenTree、装条码插件、建账号与 API 令牌、备份与恢复、用运行镜像运行 `bom-ledger` |
 | [`docs/orders.md`](docs/orders.md) | 导出与导入立创订单、归档、淘宝采购、补商品图片，以及导入后在 InvenTree 中怎么看 |
+| [`docs/bom.md`](docs/bom.md) | 导出、整理、归档与导入 BOM，看缺哪些料 |
 | [`docs/stocktake.md`](docs/stocktake.md) | 打印抽屉标签、安装扫码用的 App、用 App 盘点 |
 | [`docs/cli.md`](docs/cli.md) | 查命令的参数、环境变量、输出与报错 |
 | [`tests/README.md`](tests/README.md) | 运行测试、测试的目录与新增约定 |

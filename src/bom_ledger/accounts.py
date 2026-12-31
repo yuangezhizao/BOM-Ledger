@@ -9,8 +9,16 @@ IMPORT_GROUP = "导入"
 _ALL = ("view", "add", "change", "delete")
 _EDIT = ("view", "add", "change")
 _VIEW = ("view",)
-# 对象类别到权限；没有列出的类别没有权限，也不给「管理」（admin）。运费被退回、在途时退款时，要删采购单的附加行与商品行。
-IMPORT_RULES = {"part_category": _EDIT, "part": _EDIT, "stock_location": _VIEW, "stock": _EDIT, "purchase_order": _ALL}
+# 对象类别到权限；没有列出的类别没有权限，也不给「管理」（admin）。运费被退回、在途时退款时，要删采购单的附加行与商品行；
+# BOM 改动后要删行与替代料。
+IMPORT_RULES = {
+    "part_category": _EDIT,
+    "part": _EDIT,
+    "bom": _ALL,
+    "stock_location": _VIEW,
+    "stock": _EDIT,
+    "purchase_order": _ALL,
+}
 
 
 @dataclass

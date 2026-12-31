@@ -138,3 +138,58 @@ def make_order_file(tmp_path: Path):
         return path
 
     return make
+
+
+BOM_HEADER = [
+    "No.",
+    "Quantity",
+    "Comment",
+    "Designator",
+    "Footprint",
+    "Value",
+    "Manufacturer Part",
+    "Manufacturer",
+    "Supplier Part",
+    "Supplier",
+    "Secondary Category",
+    "Datasheet",
+    "Description",
+    "LCSC Part Name",
+    "Supplier Footprint",
+]
+
+
+def bom_row(quantity, comment="", designator="", **extra):
+    """嘉立创 EDA 导出的 BOM 中的一行；extra 按列名补其余列，如 **{"Supplier Part": "C1"}、选用="C2"。"""
+    return {"Quantity": quantity, "Comment": comment, "Designator": designator, **extra}
+
+
+@pytest.fixture
+def make_bom(tmp_path: Path):
+    """写一份 BOM 并返回路径，末尾带一个空行，与真实导出相同；有「选用」「备注」时放在 Comment 之后，即整理表。"""
+
+    def make(rows, name="P1-V1.xlsx", header=None):
+        if header is None:
+            added = [column for column in ("选用", "备注") if any(column in row for row in rows)]
+            header = [*BOM_HEADER[:3], *added, *BOM_HEADER[3:]]
+        wb = openpyxl.Workbook()
+        wb.active.append(header)
+        for i, row in enumerate(rows, 1):
+            wb.active.append([{"No.": i, **row}.get(column, "") for column in header])
+        wb.active.append([""])
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        wb.save(path)
+        return path
+
+    return make
+
+
+@pytest.fixture
+def make_sheet(make_bom):
+    """整理表：有「选用」「备注」两列，没有填的为空。"""
+
+    def make(rows, name="P1-V1.xlsx"):
+        return make_bom(rows, name, [*BOM_HEADER[:3], "选用", "备注", *BOM_HEADER[3:]])
+
+    return make

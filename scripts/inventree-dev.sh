@@ -32,6 +32,11 @@ if [[ ! -e .env || ! -e docker-compose.yml || ! -e Caddyfile ]] || ! grep -Fqx "
     mv "$f.part" "$f"
   done
 fi
+# InvenTree stamps stocktake and other dates in its own time zone, UTC by default: before 08:00 in China that is still the previous day.
+# Also added to an instance prepared by an older version of this script; `docker compose up` then recreates the containers.
+if ! grep -q '^INVENTREE_TIMEZONE=' .env; then
+  printf '%s\n' 'INVENTREE_TIMEZONE=Asia/Shanghai' >> .env
+fi
 
 # Annotations show up on the run summary page of GitHub Actions; elsewhere the message only goes to stderr.
 report() {

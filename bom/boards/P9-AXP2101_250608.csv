@@ -1,0 +1,9 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,17,2.2uF,"C1,C3,C5,C7,C9,C11,C12,C13,C14,C19,C21,C22,C23,C24,C25,C27,C28",C0603,2.2uF,CL10A225KP8NNNC,SAMSUNG(三星),C1607,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20160218/1457707763339.pdf,容值:2.2uF;精度:±10%;额定电压:10V;材质(温度系数):X5R;,2.2uF ±10% 10V,0603
+2,5,22uF,"C2,C4,C6,C8,C18",C0603,22uF,CL10A226MQ8NRNC,SAMSUNG(三星),C59461,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20160218/1457707763339.pdf,容值:22uF;精度:±20%;额定电压:6.3V;材质(温度系数):X5R;,22uF ±20% 6.3V,0603
+3,2,10uF,"C15,C16",C0603,10uF,CL10A106KP8NNNC,SAMSUNG(三星),C19702,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20160218/1457707763339.pdf,容值:10uF;精度:±10%;额定电压:10V;材质(温度系数):X5R;,10uF ±10% 10V,0603
+4,1,100nF,C17,C0603,100nF,CL10B104KB8NNNC,SAMSUNG(三星),C1591,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20160218/1457707763339.pdf,容值:100nF;精度:±10%;额定电压:50V;材质(温度系数):X7R;,100nF ±10% 50V,0603
+5,1,1uF,C20,C0603,1uF,CL10A105KO8NNNC,SAMSUNG(三星),C1592,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20220919/9FBE606BE0D9532D730F292EB26DC5BB.pdf,容值:1uF;精度:±10%;额定电压:16V;材质(温度系数):X5R;,1uF ±10% 16V,0603
+6,1,4.7uF,C26,C0603,4.7uF,CL10A475KP8NNNC,SAMSUNG(三星),C1705,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20160218/1457707763339.pdf,容值:4.7uF;精度:±10%;额定电压:10V;材质(温度系数):X5R;,4.7uF ±10% 10V,0603
+7,5,1uH,"L1,L2,L3,L4,L5",L0806,,HEI201610K-1R0M-Q8DG,chilisin(奇力新),C329576,LCSC,,,,,
+8,1,AXP2101&TG28,U1,QFN-40_L5.0-W5.0-P0.40-TL-EP3.4,,AXP2101&TG28,x-powers,C3036461,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20230506/27D868F447993329A9E953603DF31964.pdf,A PMU designed by Allwinner,AXP2101,QFN-40-EP(5x5)

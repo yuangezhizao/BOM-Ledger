@@ -1,0 +1,14 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,4,0.1uF,"C1,C124,C128,C133",0603-MINI,0.1uF,,,,,,,,,0603
+2,1,4.7uF,C2,0603-MINI,4.7uF,,,,,,,,,0603
+3,1,10uF,C126,0805-MINI,10uF,,,,,,,,,0805
+4,2,22uF,"C129,C131",0805-MINI,22uF,,,,,,,,,0805
+5,1,DSS34,D2,SOD-123_L2.8-W1.8-LS3.7-RD-2,,DSS34,CJ(江苏长电/长晶),C2923958,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20211215/0ADF0BE87438B9C1ECAEF7A20AC1E05E.pdf,二极管配置:独立式;正向压降(Vf):550mV@3A;直流反向耐压(Vr):40V;平均整流电流(Io):3A;,电压:40V 电流:3A,SOD-123FL
+6,1,10uH,L1,IND-SMD_L3.2-W2.5_SRP3212,10uH,AFE322510S100MBT,Magnetsyc(元磁),C41347830,LCSC,,https://atta.szlcsc.com/upload/public/pdf/source/20240813/7C5DCD9FFE9B061B7A07DFE9DEB40838.pdf,电感值:10uH;精度:±20%;额定电流:2.2A;饱和电流(Isat):2.2A;类型:一体成型电感;,10uH ±20% 2.2A,"SMD,2.5x3.2mm"
+7,2,10K,"R1,R2",0402-MINI-NS,10K,,,,,,,,,
+8,2,147K,"R63,R64",0402-MINI_1,147K,,,,,,,,,
+9,1,47K,R65,0402-MINI_1,47K,,,,,,,,,
+10,1,CH32L103K8U6,U1,QFN32_4X4_1,,,,,,,,"RISC-V LMD-MCU, 96MHz, USB, Type-C/PD-5K1, CAN, OPA, lower power",,
+11,1,KH-2.54PH180-3X20P-L11.5,U2,HDR-TH_60P-P2.54-V-M-R3-C20-S5.08,,KH-2.54PH180-3X20P-L11.5,kinghelm(金航标),C20610267,LCSC,排针,https://item.szlcsc.com/datasheet/KH-2.54PH180-3X20P-L11.5/21960912.html,插针结构:3x20P;间距:2.54mm;排数:三排;,3x20P 间距:2.54mm,"插件,P=2.54mm"
+12,1,RY8411,U60,SOT-23-6_L2.9-W1.6-P0.95-LS2.8-TL,,RY8411,RYCHiP(蕊源),C2935411,LCSC,DC-DC电源芯片,https://atta.szlcsc.com/upload/public/pdf/source/20211220/DB2E518D79CF9F576C855DA4549CDE87.pdf,,RY8411,SOT-23-6
+13,1,USB Type-C 16P,USB1,USB-C-SMD,,,,,,,,,Type-C 母 卧贴,SMD

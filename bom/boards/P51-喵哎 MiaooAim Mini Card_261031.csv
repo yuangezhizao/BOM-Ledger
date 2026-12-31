@@ -1,0 +1,35 @@
+No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,Supplier Part,Supplier,Secondary Category,Datasheet,Description,LCSC Part Name,Supplier Footprint
+1,3,10uF,"C1,C18,C20",C0603,10uF,CL10A106MQ8NNNC,SAMSUNG(三星),C1691,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10A106MQ8NNNC/2043.html,容值:10uF;精度:±20%;额定电压:6.3V;温度系数:X5R;,10uF ±20% 6.3V,0603
+2,2,100nF,"C2,C4",C0603,100nF,CL10B104KB8NNNC,SAMSUNG(三星),C1591,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html,容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;,100nF ±10% 50V,0603
+3,1,1uF,C3,C0603,1uF,,,,,,,,,0603
+4,12,1uF,"C5,C6,C8,C9,C10,C12,C13,C14,C15,C16,C17,C21",C0603,1uF,CL10B105KB8NQNC,SAMSUNG(三星),C5199872,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10B105KB8NQNC/5885909.html,容值:1uF;精度:±10%;额定电压:50V;温度系数:X7R;,1uF ±10% 50V,0603
+5,1,4.7uF,C7,C0603,4.7uF,CL10A475KA8NQNC,SAMSUNG(三星),C69335,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10A475KA8NQNC/70449.html,容值:4.7uF;精度:±10%;额定电压:25V;温度系数:X5R;,4.7uF ±10% 25V,0603
+6,1,10uF,C11,C0603,10uF,CL10A106KP8NNNC,SAMSUNG(三星),C19702,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10A106KP8NNNC/20411.html,容值:10uF;精度:±10%;额定电压:10V;温度系数:X5R;,10uF ±10% 10V,0603
+7,1,22pF,C19,C0603,22pF,CL10C220JB8NNNC,SAMSUNG(三星),C1653,LCSC,贴片电容(MLCC),https://item.szlcsc.com/datasheet/CL10C220JB8NNNC/2005.html,容值:22pF;精度:±5%;额定电压:50V;温度系数:C0G;,22pF ±5% 50V,0603
+8,2,SS14,"D1,D2",SMA_L4.3-W2.6-LS5.2-RD,,SS14,onsemi(安森美),C83852,LCSC,肖特基二极管,https://item.szlcsc.com/datasheet/SS14/85019.html,正向压降(Vf):500mV@1A;直流反向耐压(Vr):40V;整流电流:1A;,电压:40V 电流:1A,SMA(DO-214AC)
+9,1,SMAJ6.5A,D3,SMA_L4.3-W2.6-LS5.2-RD,,SMAJ6.5A,MDD(辰达半导体),C123817,LCSC,静电和浪涌保护(TVS/ESD),https://item.szlcsc.com/datasheet/SMAJ6.5A/125090.html,极性:单向;反向截止电压(Vrwm):6.5V;钳位电压:11.2V;峰值脉冲电流(Ipp):35.7A@10/1000us;峰值脉冲功率(Ppp):400W@10/1000us;击穿电压:7.98V;,单向TVS 6.5V截止 35.7A峰值脉冲,DO-214AC(SMA)
+10,3,MBR0530W,"D4,D5,D6",SOD-123_L2.7-W1.7-LS3.8-RD_1,,MBR0530W,YFW(佑风微),C53403632,LCSC,肖特基二极管,https://item.szlcsc.com/datasheet/MBR0530W/56524183.html,二极管配置:-;正向压降(Vf):-;直流反向耐压(Vr):30V;整流电流:500mA;,小信号肖特基二极管，环氧符合UL - 94V - 0阻燃等级且无卤，低反向电流，低存储电荷，低功耗/高效率,SOD-123
+11,1,SMD0805-150-6,F1,F0805,,SMD0805-150-6,R+O(宏嘉诚),C48951237,LCSC,自恢复保险丝,https://item.szlcsc.com/datasheet/SMD0805-150-6/51271788.html,耐压(Vmax):6V;最大电流(Imax):40A;保持电流(Ihold):1.5A;跳闸电流(Itrip):3A;,6V 1.5A,0805
+12,1,FPC24-T1S1-2030-A,FPC1,FPC-SMD_24P-P0.50_FPC24-T1S1-2030-A,,FPC24-T1S1-2030-A,SHETIME(高钺达),C52740834,LCSC,FFC/FPC连接器,https://item.szlcsc.com/datasheet/FPC24-T1S1-2030-A/55627450.html,锁定特性:翻盖式;触点类型:双侧触点/上下接;触点数量:24P;间距:0.5mm;安装方式:卧贴;,翻盖式 双侧触点/上下接 P数:24P 间距:0.5mm,"SMD,P=0.5mm,卧贴"
+13,1,HDR-M_2.54_1x20P,H1,HDR-TH_20P-P2.54-V-M-1,,,,C50981,,排针,,间距:2.54mm;总PIN位数:20;排数:1;插针结构:-;行距:-;安装类型:直插;圆针/方针:-;额定电流:-;额定电压:-;配合针长度:-;塑高:-;触头材质:黄铜;触头镀层:-;颜色:黑色;,,插件
+14,1,HDR-M_2.54_1x6P,H2,HDR-TH_6P-P2.54-V-M-1,,,,C37208,,排针,,,,插件
+15,1,10uH,L1,IND-SMD_L3.0-W3.0,10uH,ANR3015T100M,APV(爱普微),C6364790,LCSC,功率电感,https://item.szlcsc.com/datasheet/ANR3015T100M/7314192.html,电感值:10uH;精度:±20%;额定电流:900mA;饱和电流(Isat):920mA;类型:磁胶屏蔽电感;,10uH ±20% 0.92A 3x3x1.5mm,"SMD,3x3mm"
+16,1,2.2uH,L2,IND-SMD_L4.5-W4.1_TMPA0402SP,2.2uH,CKST0402-2.2uH/M,CENKER(岑科),C3002594,LCSC,功率电感,https://item.szlcsc.com/datasheet/CKST0402-2.2uH%252FM/3488101.html,电感值:2.2uH;精度:±20%;额定电流:3A;饱和电流(Isat):5A;类型:一体成型电感;,2.2uH ±20% 5A,"SMD,4.6x4.1mm"
+17,1,UMH3N,Q1,SC-70-6_L2.2-W1.3-P0.65-LS2.1-BR,,UMH3N,CJ(江苏长电/长晶),C62892,LCSC,数字晶体管,https://item.szlcsc.com/datasheet/UMH3N/63955.html,数量:2个NPN-预偏置;集射极击穿电压(Vceo):50V;集电极电流(Ic):100mA;耗散功率(Pd):150mW;直流电流增益(hFE):100;,数字晶体管（内置电阻）,SOT-363
+18,1,AO3400,Q2,SOT-23_L2.9-W1.3-P1.90-LS2.4-BR,,AO3400,GOODWORK(固得沃克),C2938367,LCSC,场效应管(MOSFET),https://item.szlcsc.com/datasheet/AO3400/3294704.html,数量:1个N沟道;漏源电压(Vdss):30V;连续漏极电流(Id):5.8A;导通电阻(RDS(on)):28mΩ@10V;耗散功率(Pd):1.5W;阈值电压(Vgs(th)):1.4V@250uA;,1个N沟道 耐压:30V 电流:5.8A,SOT-23
+19,3,10kΩ,"R1,R4,R9",R0603,10kΩ,FRC0603F1002TS,FOJAN(富捷),C2906982,LCSC,贴片电阻,,电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;,10kΩ ±1% 100mW 厚膜电阻,0603
+20,4,5.1kΩ,"R2,R3,R5,R6",R0603,5.1kΩ,FRC0603F5101TS,FOJAN(富捷),C2907044,LCSC,贴片电阻,,电阻类型:厚膜电阻;阻值:5.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;,5.1kΩ ±1% 100mW 厚膜电阻,0603
+21,2,0Ω,"R8,R16",R0603,0Ω,FRC0603F0000TS,FOJAN(富捷),C2906974,LCSC,贴片电阻,,电阻类型:厚膜电阻;阻值:0Ω;精度:±1%;功率:100mW;工作电压:75V;,0Ω ±1% 100mW 厚膜电阻,0603
+22,1,3/3.3Ω,R10,R0603,3/3.3Ω,FRC0603F3R30TS,FOJAN(富捷),,LCSC,贴片电阻,,电阻类型:厚膜电阻;阻值:3.3Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±200ppm/℃;,3.3Ω ±1% 100mW 厚膜电阻,0603
+23,1,100kΩ,R11,R0603,100kΩ,FRC0603F1003TS,FOJAN(富捷),C2906980,LCSC,贴片电阻,https://item.szlcsc.com/datasheet/FRC0603F1003TS/3180493.html,电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;,100kΩ ±1% 100mW 厚膜电阻,0603
+24,1,22.1kΩ,R12,R0603,22.1kΩ,FRC0603F2212TS,FOJAN(富捷),C2960862,LCSC,贴片电阻,,电阻类型:厚膜电阻;阻值:22.1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;,22.1kΩ ±1% 100mW 厚膜电阻,0603
+25,1,560mΩ,R13,R0603,560mΩ,FRL0603FR560TS,FOJAN(富捷),C2934254,LCSC,贴片电阻,https://item.szlcsc.com/datasheet/FRL0603FR560TS/3280356.html,电阻类型:厚膜电阻;阻值:560mΩ;精度:±1%;功率:100mW;工作电压:100V;温度系数:±200ppm/℃;,560mΩ ±1% 100mW 厚膜电阻,0603
+26,1,33Ω,R14,R0603,33Ω,0603WAF330JT5E,UNI-ROYAL(厚声),C23140,LCSC,贴片电阻,https://item.szlcsc.com/datasheet/0603WAF330JT5E/23867.html,电阻类型:厚膜电阻;阻值:33Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;,33Ω ±1% 100mW 厚膜电阻,0603
+27,2,M2螺丝,"SCREW3,SCREW4",M2螺丝,,,,,,,,,,插件
+28,1,DSHP02TS-S,SW1,SW-SMD_DSHP02TS-S,,DSHP02TS-S,XKB Connection(中国星坤),C319052,LCSC,拨码开关,https://item.szlcsc.com/datasheet/DSHP02TS-S/300144.html,"类型:平拨,凹槽式;电路结构:单刀单掷;开关位数:2位;额定电流:25mA;额定电压:24V;工作寿命:3千次;颜色:黑色;","间距1.27mm 平拨,凹槽式 2位拨码开关","SMD-4P,5.4x4.1mm"
+29,3,Test-Point,"TP1,TP2,TP3",Test-Point-0.5mm,,,,,,,,Test Point 测试点,,
+30,1,2.4GHz,U1,WIRELM-SMD_ESP32-S3-WROOM-1U,2.4GHz,ESP32-S3-WROOM-1U-N16R8,ESPRESSIF(乐鑫),C3013946,LCSC,WiFi模块,https://item.szlcsc.com/datasheet/ESP32-S3-WROOM-1U-N16R8/3522416.html,核心芯片:ESP32-S3R8;频率:2.4GHz;发射功率:20.5dBm;接收灵敏度:-103.5dBm;,不带固件 2.4GHz Wi-Fi (802.11b/g/n) + 蓝牙 5 (LE) 模组,"SMD,19.2x18mm"
+31,2,ZX-QC34-2TPDZ,"U2,U3",KEY-SMD_L3.9-W3.0-LS5.0-EH,,ZX-QC34-2TPDZ,Megastar(兆星),C7470219,LCSC,轻触开关,https://item.szlcsc.com/datasheet/ZX-QC34-2TPDZ/8519225.html,电路结构:单刀单掷;按钮形状:圆形按钮;作用力:2.6N;安装方式:立贴;开关长度:3mm;开关宽度:4mm;开关高度:2mm;带支架:不带支架;触点电流:50mA;额定电压:12V;工作寿命:10万次;,3*4*2贴片开关带柱,"SMD,4x3mm"
+32,1,SY8088AAC,U5,SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BR,,SY8088AAC,Silergy(矽力杰),C79313,LCSC,DC-DC电源芯片,https://item.szlcsc.com/datasheet/SY8088AAC/80451.html,功能类型:降压型;工作电压:2.5V~5.5V;输出电压:-;输出电流:1A;输出类型:可调;,降压型 1A 2.5V~5.5V,SOT-23-5
+33,1,CH340K,U6,ESOP-10_L4.9-W3.9-P1.00-LS6.2-BL-EP,,CH340K,WCH(南京沁恒),C968586,LCSC,USB转换芯片,https://item.szlcsc.com/datasheet/CH340K/1056391.html,应用功能:USB转串口;接口协议:USB 2.0;通道数:-;数据速率:2Mbps;,USB转串口芯片CH340,ESSOP-10-150mil-1mm
+34,2,TYPE-C 16PIN 2MD(073),"USB1,USB2",USB-C-SMD_TYPE-C-6PIN-2MD-073,,TYPE-C 16PIN 2MD(073),SHOU HAN(首韩),C2765186,LCSC,USB Connectors,https://atta.szlcsc.com/upload/public/pdf/source/20211123/39B17C16241EAC15C5E277BDA434118E.pdf,连接器类型:Type-C;标准:-;公母:母座;触点数量:16;端口数量:1;安装方式:卧贴;额定电流 - 电源:5A;工作温度范围:-25~+85;,Type-C 母座 卧贴 带定位柱 不锈钢外壳 2次模顶,SMD

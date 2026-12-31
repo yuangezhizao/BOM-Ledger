@@ -32,6 +32,9 @@ class FailingApi:
     def delete(self, url, **kwargs):
         raise _http_error("DELETE")
 
+    def request(self, url, **kwargs):
+        raise _http_error(kwargs["method"].upper())
+
 
 @pytest.mark.parametrize(
     "call",
@@ -41,9 +44,10 @@ class FailingApi:
         lambda c: c.post("part/", {"name": ""}),
         lambda c: c.patch("part/1/", {"name": ""}),
         lambda c: c.upload("part/1/", "image", "C1.jpg", b"x"),
+        lambda c: c.attach("part", 1, "a.png", b"x", "备注"),
         lambda c: c.delete("part/1/"),
     ],
-    ids=["list", "get", "post", "patch", "upload", "delete"],
+    ids=["list", "get", "post", "patch", "upload", "attach", "delete"],
 )
 def test_http_error_does_not_leak_token(call):
     with pytest.raises(InvenTreeError) as info:
@@ -122,6 +126,9 @@ class NoneApi:
     def patch(self, url, data, **kwargs):
         return None
 
+    def request(self, url, **kwargs):
+        return None
+
 
 def test_upload_without_a_decoded_response_raises():
     with pytest.raises(InvenTreeError, match="PATCH part/1/"):
@@ -189,6 +196,31 @@ def test_delete_returns_on_204():
             return type("R", (), {"status_code": 204})()
 
     assert Client(Api()).delete("order/po-extra-line/1/") is None
+
+
+def test_attach_without_a_response_raises():
+    with pytest.raises(InvenTreeError, match="POST attachment/ 失败"):
+        Client(NoneApi()).attach("part", 1, "a.png", b"x", "备注")
+
+
+def test_attach_sends_the_owner_with_the_file():
+    class Response:
+        def __init__(self, sent):
+            self.sent = sent
+
+        def json(self):
+            return self.sent
+
+    class Api:
+        def request(self, url, **kwargs):
+            return Response({"url": url, **kwargs})
+
+    assert Client(Api()).attach("part", 1, "a.png", b"x", "备注") == {
+        "url": "attachment/",
+        "method": "post",
+        "data": {"model_type": "part", "model_id": 1, "comment": "备注"},
+        "files": {"attachment": ("a.png", b"x")},
+    }
 
 
 def test_upload_sends_the_file_under_the_given_name():

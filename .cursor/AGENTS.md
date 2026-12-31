@@ -15,7 +15,10 @@
 - **持久存储 `/cursor/stores`**：
   - 凭据失效时，目录列出来是空的、写入失败，文件其实都在；`/tmp/agent-store-fuse.log` 中有 `permission_denied`，2026-12-27 遇到时几分钟后自行恢复。不要当作文件丢失，也不要重新生成其中的文件。
   - 平时很慢：改名约每秒 1 个文件，读小文件约 0.5 秒。批量处理放后台并输出进度；读取可以并行，写入与改名并行会报 `Resource temporarily unavailable`。
-- **作者的 Chrome**（调试端口 `127.0.0.1:9399`）：用 `/json/new?<网址>` 打开时，网址中已编码的参数会被解码，OAuth 授权页因此报 `invalid_client`。先用 `/json/new?about:blank` 开空白页，再经 WebSocket 调 `Page.navigate`。
+- **作者的 Chrome**（调试端口 `127.0.0.1:9399`）：
+  - 用 `/json/new?<网址>` 打开时，网址中已编码的参数会被解码，OAuth 授权页因此报 `invalid_client`。先用 `/json/new?about:blank` 开空白页，再经 WebSocket 调 `Page.navigate`。
+  - 嘉立创 EDA 的编辑器一直停在启动画面时，多半是操作它的脚本被中途杀掉，重启 service worker 也没有用。征得作者同意后经 CDP 的 `Browser.close` 正常关闭 Chrome，再运行 `/usr/local/bin/google-chrome --restore-last-session`，登录还在。
+  - OSHWHub 对无头浏览器与 `curl` 返回 403，在这个 Chrome 中打开就是正常的。
 - **后台运行 `pi mcp login`**：标准输入关闭时它会立即退出，要保持打开，如 `sleep 86400 | pi mcp login <名称> --timeout 86400`。
 - **验证**：改了 Dockerfile 先在本仓根目录 `docker build --check -f .cursor/Dockerfile .` 并构建；改了任何环境文件都推送分支后做草稿 Build，再在其上起新 Agent 核对 `docker compose ps` 与全部测试（命令见 [PR2 plan](../docs/superpowers/plans/2026-12-14-bom-ledger-cloudagent-env.md) 附录 A.2）。草稿 Build 不影响其他 Agent。新 Agent 的 `start` 取自 saved environment 而不是草稿 Build：location 指向 `.cursor/environment.json` 之后，核对 `/tmp/cursor/start-user/start-user.log` 中的两个 `complete`；指向之前，或分支改了 `start` 时，要在新 Agent 中逐字手动运行分支上 `environment.json` 的 `start` 命令。
 - **CI**：见 [`.github/AGENTS.md`](../.github/AGENTS.md)。CI 不用本 Dockerfile 的镜像，job 都在 runner 上运行；`cloud-env-image.yml` 在改了 `.cursor/Dockerfile` 时与每月构建它一次、不推送，只证明它能构建，不能代替草稿 Build。CI 的 `test` 与 `install.sh` 共用 `scripts/inventree-dev.sh`。

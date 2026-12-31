@@ -7,6 +7,7 @@ from bom_ledger.setup_data import (
     ensure_currency,
     ensure_drawers,
     ensure_plugin,
+    ensure_upload_limit,
     keep_depleted_stock,
 )
 
@@ -26,7 +27,7 @@ def test_basics_are_idempotent(client):
         "https://www.szlcsc.com",
     )
     root = client.get(f"part/category/{first.component_root}/")
-    assert (root["name"], root["parent"]) == ("元件", None)
+    assert (root["name"], root["parent"]) == ("元器件", None)
 
 
 def test_cabinet_drawers_are_idempotent(client, basics):
@@ -60,6 +61,17 @@ def test_default_currency_is_cny(client):
     ensure_currency(client)
     assert ensure_currency(client) is False
     assert client.get("settings/global/INVENTREE_DEFAULT_CURRENCY/")["value"] == "CNY"
+
+
+def test_upload_limit_is_raised_but_never_lowered(client):
+    path = "settings/global/INVENTREE_UPLOAD_MAX_SIZE/"
+    try:
+        for before, after in ((10, 30), (50, 50)):
+            client.patch(path, {"value": before})
+            assert ensure_upload_limit(client) == after
+            assert client.get(path)["value"] == after
+    finally:
+        client.patch(path, {"value": 30})
 
 
 def test_drawer_moved_by_the_app_is_moved_back(client, basics):

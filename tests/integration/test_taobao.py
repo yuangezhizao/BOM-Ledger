@@ -168,3 +168,22 @@ def test_accounts_are_idempotent_and_the_importer_is_limited(client, importer, b
         importer.post("user/", {"username": f"x{uuid.uuid4().hex[:8]}", "first_name": "", "last_name": "", "email": ""})
     with pytest.raises(InvenTreeError, match="403"):
         importer.delete(f"stock/location/{basics.bags}/")
+
+
+def test_the_importer_can_edit_boms(importer, basics):
+    """再次导入 BOM 时要删行与替代料，买齐后要标记验证，零件的权限不含这几项。"""
+    run = uuid.uuid4().int % 10**9
+    parts = [
+        importer.post("part/", {"name": f"R{i}-{run}", "category": basics.component_root, "component": True})["pk"]
+        for i in range(2)
+    ]
+    board = importer.post(
+        "part/", {"name": f"板-{run}", "category": basics.component_root, "assembly": True, "component": False}
+    )["pk"]
+    line = importer.post("bom/", {"part": board, "sub_part": parts[0], "quantity": 2})["pk"]
+    substitute = importer.post("bom/substitute/", {"bom_item": line, "part": parts[1]})["pk"]
+    importer.delete(f"bom/substitute/{substitute}/")
+    importer.delete(f"bom/{line}/")
+    assert importer.list("bom/", part=board) == []
+    # 放在最后：标记的后台任务会保存全部 BOM 行，做完之前删掉的行会被它存回来
+    importer.patch(f"part/{board}/bom-validate/", {"valid": True})
