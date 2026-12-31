@@ -35,7 +35,10 @@ ORDER_HEADER = [
 def order_row(
     order_no, status, c_code, brand, category, name, model, package, qty, price, received="2026/10/10 11:13", **extra
 ):
-    """extra 按列名补其余列，如 extra={"快递单号": "JDVC0001"} 写成 order_row(..., 快递单号="JDVC0001")。"""
+    """extra 按列名补其余列，如 extra={"快递单号": "JDVC0001"} 写成 order_row(..., 快递单号="JDVC0001")。
+
+    已签收的默认带发票号；要没有发票号的，写 发票号=None。
+    """
     row = [None] * len(ORDER_HEADER)
     values = {
         "订单编号": order_no,
@@ -50,6 +53,7 @@ def order_row(
         "订购数量": qty,
         "单价（人民币含税）": price,
         "签收日期": received if status == "已发货" else None,
+        "发票号": "2695" if status == "已发货" and received else None,
     }
     for key, value in {**values, **extra}.items():
         row[ORDER_HEADER.index(key)] = value
@@ -124,15 +128,15 @@ def order_file(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def make_order_file(tmp_path: Path):
-    """写一份最简导出并返回路径：合计行、表头，以及每个 order_row 参数元组一行。"""
+    """写一份最简导出并返回路径：合计行、表头，以及每个 order_row 参数元组一行；extra 按列名补各行的其余列。"""
 
-    def make(name, *rows):
+    def make(name, *rows, **extra):
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.append([None, "￥0.00"])
         ws.append(ORDER_HEADER)
         for row in rows:
-            ws.append(order_row(*row))
+            ws.append(order_row(*row, **extra))
         path = tmp_path / name
         wb.save(path)
         return path

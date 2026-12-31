@@ -317,13 +317,14 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
     again = sync_orders(client, basics, export("shipped-again.xlsx", 快递单号=tracking, 发货日期="2026/09/05 10:00"))
     assert (again.freight_written, again.parameters_written) == (0, 0)
 
-    signed = sync_orders(
-        client,
-        basics,
-        export("signed.xlsx", "2026/09/07 09:00", freight=0, 快递单号=tracking, 发货日期="2026/09/05 10:00"),
-    )
-    assert (signed.orders_received, signed.freight_written) == (1, 1)
+    details = {"freight": 0, "快递单号": tracking, "发货日期": "2026/09/05 10:00"}
+    signed = sync_orders(client, basics, export("signed.xlsx", "2026/09/07 09:00", **details, 发票号=None))
+    assert (signed.orders_received, signed.freight_written, signed.awaiting_invoice) == (0, 1, [order_no])
     assert extras() == []
+    assert (po()["status"], client.list("stock/", purchase_order=po()["pk"])) == (20, [])
+
+    invoiced = sync_orders(client, basics, export("invoiced.xlsx", "2026/09/07 09:00", **details, 发票号="2695"))
+    assert (invoiced.orders_received, invoiced.parameters_written, invoiced.awaiting_invoice) == (1, 1, [])
     assert po()["status"] == 30
     assert {i["batch"] for i in client.list("stock/", purchase_order=po()["pk"])} == {order_no}
     assert params() == {
@@ -331,10 +332,7 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
         "发货日期": "2026/09/05 10:00",
         "快递单号": tracking,
         "签收日期": "2026/09/07 09:00",
+        "发票号": "2695",
     }
-
-    late = sync_orders(client, basics, export("late.xlsx", "2026/09/07 09:00", 快递单号=tracking, 发票号="2695"))
-    assert (late.freight_written, late.parameters_written) == (0, 1)
-    assert params()["发票号"] == "2695"
-    again = sync_orders(client, basics, export("late-again.xlsx", "2026/09/07 09:00", 快递单号=tracking, 发票号="2695"))
-    assert (again.freight_written, again.parameters_written) == (0, 0)
+    again = sync_orders(client, basics, export("invoiced-again.xlsx", "2026/09/07 09:00", **details, 发票号="2695"))
+    assert (again.freight_written, again.parameters_written, again.awaiting_invoice) == (0, 0, [])

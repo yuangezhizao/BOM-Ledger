@@ -7,7 +7,15 @@ import pytest
 from bom_ledger import orders_sync
 from bom_ledger.inventree_client import Client, InvenTreeError
 from bom_ledger.lcsc_orders import CANCELLED, SHIPPED, OrderLine
-from bom_ledger.orders_sync import IN_TRANSIT, PENDING, PLACED, PO_MODEL, receive_outstanding, sync_orders
+from bom_ledger.orders_sync import (
+    AWAITING_INVOICE,
+    IN_TRANSIT,
+    PENDING,
+    PLACED,
+    PO_MODEL,
+    receive_outstanding,
+    sync_orders,
+)
 from bom_ledger.setup_data import Basics
 
 COMPLETE, CANCELLED_PO = 30, 40
@@ -172,6 +180,8 @@ class FakeInvenTree:
 
 
 def line(order_no, status, c_code, received_at=None, category="贴片电阻", quantity=10, **extra):
+    """已签收的订单默认带发票号；没有发票号时不收货。"""
+    extra.setdefault("invoice_no", "2695" if received_at else "")
     return OrderLine(
         order_no,
         status,
@@ -435,7 +445,8 @@ def test_an_import_interrupted_at_any_write_is_finished_by_the_next_one(after):
 def test_stale_export_does_not_touch_a_completed_order(inv):
     sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)])
     inv.writes.clear()
-    assert counts(sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])) == (0, 0, 0, 0, 0)
+    result = sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1")])
+    assert (counts(result), result.awaiting_invoice) == ((0, 0, 0, 0, 0), [])
     assert inv.writes == []
     assert inv.po("SO-A")["status"] == COMPLETE
 
@@ -519,7 +530,7 @@ def test_order_details_become_parameters_and_a_start_date(inv):
         "shipped_at": "2026/11/28 15:00",
         "courier": "顺丰微小件",
         "tracking_no": "SF0001",
-        "invoice_no": "",
+        "invoiced_at": "",
         "bom_tag": "运费已退",
     }
     sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, **details)])
@@ -530,6 +541,7 @@ def test_order_details_become_parameters_and_a_start_date(inv):
         "快递公司": "顺丰微小件",
         "快递单号": "SF0001",
         "签收日期": SIGNED,
+        "发票号": "2695",
         "bom标识": "运费已退",
     }
     assert inv.po("SO-A")["batches"] == {"SO-A"}
@@ -541,9 +553,136 @@ def test_parameters_follow_a_placed_order_but_a_completed_one_only_gains_missing
     assert inv.po("SO-A")["status"] == COMPLETE
     assert inv.params("SO-A")["bom标识"] == "新"
     inv.writes.clear()
-    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, bom_tag="更旧", invoice_no="2695")])
+    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, bom_tag="更旧", courier="顺丰")])
     assert result.parameters_written == 1
-    assert (inv.params("SO-A")["bom标识"], inv.params("SO-A")["发票号"]) == ("新", "2695")
+    assert (inv.params("SO-A")["bom标识"], inv.params("SO-A")["快递公司"]) == ("新", "顺丰")
+
+
+def test_a_signed_order_waits_for_its_invoice_before_it_is_received(inv):
+    waiting = line("SO-A", SHIPPED, "C1", SIGNED, invoice_no="")
+    other = line("SO-B", SHIPPED, "C2", SIGNED)
+    result = sync_orders(inv, BASICS, [waiting, other])
+    assert (result.orders_received, result.awaiting_invoice) == (1, ["SO-A"])
+    assert (inv.po("SO-A")["status"], quantities(inv, "SO-A")) == (PLACED, [("10", 0.0)])
+    assert inv.po("SO-A")["status_custom_key"] == inv.state_key(AWAITING_INVOICE)
+
+    inv.writes.clear()
+    assert sync_orders(inv, BASICS, [waiting, other]).awaiting_invoice == ["SO-A"]
+    assert inv.writes == []
+
+    invoiced = [line("SO-A", SHIPPED, "C1", SIGNED, invoiced_at="2026/12/02 09:00"), other]
+    result = sync_orders(inv, BASICS, invoiced)
+    assert (result.orders_received, result.parameters_written, result.awaiting_invoice) == (1, 2, [])
+    assert (inv.po("SO-A")["status"], quantities(inv, "SO-A")) == (COMPLETE, [("10", 10.0)])
+    assert (inv.params("SO-A")["发票号"], inv.params("SO-A")["开票时间"]) == ("2695", "2026/12/02 09:00")
+
+    inv.writes.clear()
+    sync_orders(inv, BASICS, invoiced)
+    assert inv.writes == []
+
+
+OLD = [line("SO-A", SHIPPED, "C1", quantity=100, freight=Decimal(9)), line("SO-A", SHIPPED, "C2", freight=Decimal(9))]
+REFUNDED = [line("SO-A", SHIPPED, "C1", SIGNED, quantity=17, invoice_no="")]
+
+
+def cut_before_the_state(inv, monkeypatch):
+    """签收日期已写、状态还没写时断网。"""
+    patch = inv.patch
+
+    def broken(path, data):
+        if "status_custom_key" in data:
+            raise InvenTreeError("断网")
+        return patch(path, data)
+
+    monkeypatch.setattr(inv, "patch", broken)
+    with pytest.raises(InvenTreeError, match="断网"):
+        sync_orders(inv, BASICS, REFUNDED)
+    monkeypatch.setattr(inv, "patch", patch)
+
+
+def change_the_state(inv, monkeypatch):
+    sync_orders(inv, BASICS, REFUNDED)
+    inv.po("SO-A")["status_custom_key"] = inv.state_key(IN_TRANSIT)
+
+
+def rename_the_state(inv, monkeypatch):
+    sync_orders(inv, BASICS, REFUNDED)
+    next(s for s in inv.rows["generic/status/custom/"] if s["label"] == AWAITING_INVOICE)["label"] = "等发票"
+
+
+@pytest.mark.parametrize(
+    "until_signed",
+    [lambda inv, _: sync_orders(inv, BASICS, REFUNDED), cut_before_the_state, change_the_state, rename_the_state],
+    ids=["waiting", "interrupted", "state-changed", "state-renamed"],
+)
+def test_an_older_unsigned_export_does_not_change_a_signed_order(inv, monkeypatch, until_signed):
+    """单独导入以前的对账单时，数量不能变回退款前的，否则这时手工收货会多入库。以签收日期为准，状态可能没写成或被改过。"""
+    sync_orders(inv, BASICS, OLD)
+    until_signed(inv, monkeypatch)
+    inv.writes.clear()
+    assert sync_orders(inv, BASICS, OLD).awaiting_invoice == ["SO-A"]
+    assert inv.writes == []
+    assert (quantities(inv, "SO-A"), inv.extras("SO-A")) == ([("17", 0.0)], [])
+    sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED, quantity=17)])
+    assert (quantities(inv, "SO-A"), inv.po("SO-A")["status"]) == ([("17", 17.0)], COMPLETE)
+
+
+def test_an_ignored_older_export_creates_no_parts(inv):
+    """旧对账单中已退款、从没建过的料，建了以后 BOM 会当成买过。"""
+    sync_orders(inv, BASICS, REFUNDED)
+    inv.writes.clear()
+    result = sync_orders(inv, BASICS, [line("SO-A", "开始打包", "C1", quantity=100), line("SO-A", "开始打包", "C2")])
+    assert (result.parts_created, inv.writes) == (0, [])
+
+
+def test_an_ignored_older_export_still_reports_too_much_received_by_hand(inv):
+    sync_orders(inv, BASICS, [*REFUNDED, line("SO-A", SHIPPED, "C2", SIGNED, invoice_no="")])
+    inv.list("order/po-line/", order=inv.po("SO-A")["pk"])[0]["received"] = 18.0
+    with pytest.raises(InvenTreeError, match="已收数量超过订购数量"):
+        sync_orders(inv, BASICS, OLD)
+
+
+def test_an_unsigned_order_marked_as_waiting_by_hand_still_follows_the_export(inv):
+    sync_orders(inv, BASICS, [*OLD, line("SO-Z", SHIPPED, "C9", SIGNED, invoice_no="")])
+    inv.po("SO-A")["status_custom_key"] = inv.state_key(AWAITING_INVOICE)
+    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", quantity=17)])
+    assert (quantities(inv, "SO-A"), result.awaiting_invoice) == ([("17", 0.0)], [])
+
+
+def mixed(first, second):
+    """两行都已签收，只有一行有发票号与开票时间。"""
+    at = "2026/12/02 09:00"
+    return [
+        line("SO-A", SHIPPED, code, SIGNED, invoice_no=no, invoiced_at=at if no else "")
+        for code, no in (("C1", first), ("C2", second))
+    ]
+
+
+@pytest.mark.parametrize("invoices", [("2695", ""), ("", "2695")])
+def test_one_line_with_an_invoice_is_enough_for_the_whole_order(inv, invoices):
+    result = sync_orders(inv, BASICS, mixed(*invoices))
+    assert (result.orders_received, result.awaiting_invoice) == (1, [])
+    assert (inv.params("SO-A")["发票号"], inv.params("SO-A")["开票时间"]) == ("2695", "2026/12/02 09:00")
+    assert inv.rows["generic/status/custom/"] == []
+
+
+@pytest.mark.parametrize("details", [{"invoice_no": "2695"}, {"invoiced_at": "2026/12/02 09:00"}])
+def test_an_invoice_alone_does_not_receive_the_order(inv, details):
+    """没有签收日期，或只有开票时间而没有发票号时，都不收货。"""
+    signed = None if "invoice_no" in details else SIGNED
+    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", signed, **{"invoice_no": "", **details})])
+    assert (result.orders_received, inv.po("SO-A")["status"]) == (0, PLACED)
+
+
+def test_an_order_received_by_hand_while_waiting_for_its_invoice_is_not_received_again(inv):
+    waiting = line("SO-A", SHIPPED, "C1", SIGNED, invoice_no="")
+    sync_orders(inv, BASICS, [waiting])
+    receive_outstanding(inv, inv.po("SO-A")["pk"], BASICS.inbox)
+    inv.writes.clear()
+    result = sync_orders(inv, BASICS, [waiting])
+    assert (result.orders_received, result.awaiting_invoice, inv.writes) == (0, [], [])
+    result = sync_orders(inv, BASICS, [line("SO-A", SHIPPED, "C1", SIGNED)])
+    assert (result.orders_received, quantities(inv, "SO-A")) == (0, [("10", 10.0)])
 
 
 def test_freight_is_an_extra_line_written_before_the_order_is_issued(inv):

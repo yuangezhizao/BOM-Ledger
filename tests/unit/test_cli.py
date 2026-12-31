@@ -48,6 +48,14 @@ def test_import_orders_reports_changed_orders_only_when_there_are_some(order_fil
     assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出一致"
 
 
+def test_import_orders_lists_the_orders_waiting_for_an_invoice(order_file, monkeypatch):
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
+    monkeypatch.setattr(cli, "sync_orders", lambda *args: OrderSyncResult(awaiting_invoice=["SO-A", "SO-B"]))
+    output = CliRunner().invoke(main, ["import-orders", str(order_file)]).output.splitlines()
+    assert output[1:] == ["已签收但还没有发票号，先不收货，开票后重新导出再导入：SO-A、SO-B"]
+
+
 def test_import_orders_rejects_a_directory(tmp_path):
     result = CliRunner().invoke(main, ["import-orders", str(tmp_path)])
     assert result.exit_code == 2

@@ -116,7 +116,7 @@ def _line(status, received=None):
         pytest.param(_line("已发货"), _line("已发货", SIGNED_AT), id="signed-beats-shipped"),
         pytest.param(_line("开始打包"), _line(CANCELLED), id="cancelled-beats-unshipped"),
         pytest.param(_line("已发货"), _line(CANCELLED), id="cancelled-beats-shipped"),
-        pytest.param(_line(CANCELLED), _line("已发货", SIGNED_AT), id="signed-beats-cancelled"),
+        pytest.param(_line(CANCELLED), _line("已发货", SIGNED_AT), id="invoiced-beats-cancelled"),
     ],
 )
 @pytest.mark.parametrize("fresh_last", [True, False], ids=["fresh-last", "fresh-first"])
@@ -185,6 +185,32 @@ def test_a_partly_signed_order_names_the_file_and_the_order(make_order_file):
 def test_a_cancelled_line_does_not_count_as_unsigned(make_order_file):
     path = make_order_file("partly-cancelled.xlsx", _line("已发货", SIGNED_AT), _line(CANCELLED))
     assert [line.status for line in read_order_file(path)] == ["已发货", CANCELLED]
+
+
+@pytest.mark.parametrize("cancelled_last", [True, False], ids=["cancelled-last", "cancelled-first"])
+@pytest.mark.parametrize(("received", "invoice"), [(None, "2695"), (SIGNED_AT, None)], ids=["unsigned", "uninvoiced"])
+def test_a_cancelled_order_beats_one_that_is_not_both_signed_and_invoiced(
+    make_order_file, received, invoice, cancelled_last
+):
+    """还没收货的订单整单取消时，与以前的导出一起传也要取消，否则一直显示在途。"""
+    paths = [
+        make_order_file("before.xlsx", _line("已发货", received), 发票号=invoice),
+        make_order_file("cancelled.xlsx", _line(CANCELLED)),
+    ]
+    [line] = read_order_files(paths if cancelled_last else paths[::-1])
+    assert line.status == CANCELLED
+
+
+@pytest.mark.parametrize("invoiced_last", [True, False], ids=["invoiced-last", "invoiced-first"])
+def test_an_export_with_the_invoice_beats_one_without(tmp_path, invoiced_last):
+    """否则先读新导出、后读旧导出时，订单会一直等发票。发票号可以只在后面的行。"""
+    paths = []
+    for name, invoice in (("without", None), ("invoiced", "2695")):
+        paths.append(tmp_path / f"{name}.xlsx")
+        rows = [order_row(*_line("已发货", SIGNED_AT), 发票号=no) for no in (None, invoice)]
+        _sheet(paths[-1], ORDER_HEADER, *rows)
+    lines = read_order_files(paths if invoiced_last else paths[::-1])
+    assert [line.invoice_no for line in lines] == ["", "2695"]
 
 
 def test_overlapping_exports_with_equal_progress_take_the_later_file(make_order_file):

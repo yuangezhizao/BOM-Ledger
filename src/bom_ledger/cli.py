@@ -96,6 +96,8 @@ def import_orders(files):
     )
     if r.orders_changed:
         click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行，与本次导出一致")
+    if r.awaiting_invoice:
+        click.echo(f"已签收但还没有发票号，先不收货，开票后重新导出再导入：{'、'.join(r.awaiting_invoice)}")
 
 
 @main.command("archive-orders")

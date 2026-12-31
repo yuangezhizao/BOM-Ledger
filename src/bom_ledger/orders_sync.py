@@ -1,6 +1,6 @@
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Protocol
 
@@ -12,6 +12,7 @@ PENDING = 10
 PLACED = 20
 COMPLETE = 30
 IN_TRANSIT = "已发货（未签收）"
+AWAITING_INVOICE = "已签收（待开票）"
 PART_MODEL, PO_MODEL = "part.part", "order.purchaseorder"
 PACKAGE_PARAMETER = "封装"
 # 采购单参数的模板名与 OrderLine 字段；空值不写（spec 2026-12-21 Q3）。
@@ -58,6 +59,8 @@ class OrderSyncResult:
     freight_written: int = 0
     orders_changed: int = 0
     """商品行有改动的在途采购单。"""
+    awaiting_invoice: list[str] = field(default_factory=list)
+    """已签收但还没有发票号、这次没有收货的订单编号。"""
 
 
 def ensure_lcsc_parts(
@@ -266,8 +269,8 @@ def sync_order_parameters(
 ) -> int:
     """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
     written = 0
-    for name, field in fields.items():
-        value = (getattr(line, field) or "")[:500]
+    for name, attribute in fields.items():
+        value = (getattr(line, attribute) or "")[:500]
         if not value:
             continue
         current = existing.get((po_pk, templates[name]))
@@ -284,13 +287,22 @@ def sync_order_parameters(
 
 
 def lcsc_state(line: OrderLine) -> str | None:
-    """立创订单对应的采购单自定义状态；已签收时返回 None，此时收货。
+    """立创订单对应的采购单自定义状态；已签收且有发票号时返回 None，此时收货。
 
     已发货的货还没到手，出现签收日期之前仍算在途（PR1 spec Q9）。
+    收货后采购单随即完成，InvenTree 1.8.0 起不能再写参数，所以等有了发票号再收货（spec 2026-12-29 §3.2）。
     """
-    if line.status == SHIPPED:
-        return None if line.received_at else IN_TRANSIT
-    return line.status
+    if line.status != SHIPPED:
+        return line.status
+    if not line.received_at:
+        return IN_TRANSIT
+    return None if line.invoice_no else AWAITING_INVOICE
+
+
+def _order_line(lines: list[OrderLine]) -> OrderLine:
+    """代表整张订单的一行：取第一行，发票号与开票时间取自第一个有发票号的行，与 read_order_files 比较进度时一致。"""
+    invoiced = next((line for line in lines if line.invoice_no), lines[0])
+    return replace(lines[0], invoice_no=invoiced.invoice_no, invoiced_at=invoiced.invoiced_at)
 
 
 def ensure_states(client: Client, labels: set[str]) -> dict[str, int]:
@@ -365,7 +377,7 @@ def receive_outstanding(
 def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> OrderSyncResult:
     """幂等导入：每张立创订单对应一张采购单，supplier_reference 为订单编号。
 
-    已签收的订单收货到待分拣区，其余订单以立创状态作为自定义状态。
+    已签收且有发票号的订单收货到待分拣区，其余订单以立创状态作为自定义状态。
     只处理已下单的采购单，旧导出因此不会重新打开已完成或已取消的采购单。
     立创已取消的订单：已下单的采购单随之取消，还没有采购单的不新建。
     待下单的采购单是上次导入中断留下的半成品，遇到时在任何写入之前停止导入。
@@ -389,24 +401,41 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
         if order_no not in cancelled
     }
     result = OrderSyncResult(lines=sum(len(ls) for ls in active.values()))
-    updatable = [
-        ls for order_no, ls in active.items() if order_no not in existing or existing[order_no]["status"] == PLACED
-    ]
-    supplier_parts = ensure_lcsc_parts(client, basics, [line for ls in updatable for line in ls], result)
-    states = ensure_states(client, {s for s in (lcsc_state(ls[0]) for ls in updatable) if s})
     templates = ensure_templates(client, PO_MODEL, list(ORDER_PARAMETERS)) if active else {}
     parameters = (
         {(p["model_id"], p["template"]): p for p in client.list("parameter/", model_type=PO_MODEL)} if active else {}
     )
+    # 采购单上已有签收日期、这份导出却还没有：单独导入了以前的对账单。数量可能是退款前的，改回去后手工收货会多入库，
+    # 所以不动这张订单。不看状态：它可能没写成，也能在网页中改（spec 2026-12-29 §3.2）
+    outdated = {
+        order_no
+        for order_no, ls in active.items()
+        if not _order_line(ls).received_at
+        and order_no in existing
+        and existing[order_no]["status"] == PLACED
+        and (existing[order_no]["pk"], templates["签收日期"]) in parameters
+    }
+    updatable = [
+        ls
+        for order_no, ls in active.items()
+        if order_no not in outdated and (order_no not in existing or existing[order_no]["status"] == PLACED)
+    ]
+    supplier_parts = ensure_lcsc_parts(client, basics, [line for ls in updatable for line in ls], result)
+    states = ensure_states(client, {s for s in (lcsc_state(_order_line(ls)) for ls in updatable) if s})
     for order_no in cancelled:
         po = existing.get(order_no)
         if po is not None and po["status"] == PLACED:
             cancel_order(client, po["pk"], order_no)
             result.orders_cancelled += 1
     for order_no, order_lines in active.items():
-        state = lcsc_state(order_lines[0])
+        head = _order_line(order_lines)
+        state = lcsc_state(head)
         po = existing.get(order_no)
         placed = po is None or po["status"] == PLACED
+        if order_no in outdated:
+            _check_received(client.list("order/po-line/", order=po["pk"]), po["pk"], order_no)
+            result.awaiting_invoice.append(order_no)
+            continue
         if po is None:
             po = client.post(
                 "order/po/",
@@ -430,7 +459,7 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
             result.freight_written += sync_freight(client, po["pk"], order_lines[0])
         if placed or po["status"] == COMPLETE:
             result.parameters_written += sync_order_parameters(
-                client, templates, parameters, po["pk"], order_lines[0], update=placed
+                client, templates, parameters, po["pk"], head, update=placed
             )
         if not placed:
             continue
@@ -441,6 +470,8 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
         elif po.get("status_custom_key") != states[state]:
             client.patch(f"order/po/{po['pk']}/", {"status_custom_key": states[state]})
             result.states_updated += 1
+        if state == AWAITING_INVOICE:
+            result.awaiting_invoice.append(order_no)
     return result
 
 
