@@ -25,7 +25,7 @@ docker compose up -d
 
 - 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.8.0，升级见 §6。
 - 时区要在盘点之前设好：InvenTree 默认用 UTC，北京时间 0–8 点盘点时，盘点日期会记成前一天。已有的实例在 `.env` 中加上这一行，再运行 `docker compose up -d`。
-- `invoke superuser` 交互式创建管理员账号；官方 `.env` 里的 `INVENTREE_ADMIN_*` 默认是注释掉的，不建账号就无法登录，也取不到 API 令牌。
+- `invoke superuser` 交互式创建第一个超级管理员，用户名直接填自己的，如 `yuangezhizao`；不需要名为 `admin` 的账号（§3）。官方 `.env` 里的 `INVENTREE_ADMIN_*` 保持注释掉，否则启动时会另建一个管理员。
 - `INVENTREE_ALLOWED_HOSTS` 是允许访问的主机名，不写端口；其他主机名返回 400。`127.0.0.1` 给代理的健康检查用，缺少时代理一直是 unhealthy；`inventree-server` 给运行镜像用（§5）。换了公网 IP 或加了域名时同步修改，不要写 `*`。
 - 服务器：cn-tx-bj3-c9 是腾讯云轻量应用服务器（CentOS Stream 9），已装 Docker 29.9.2。
 - 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
@@ -50,21 +50,40 @@ docker compose up -d
 
 | 账号 | 用途 | 权限 |
 | --- | --- | --- |
-| `admin`（`invoke superuser` 建的管理员） | 第一次运行 `setup` 与 `accounts` | 超级管理员 |
-| 自己的账号 | App 与网页中的全部操作，含运维 | 超级管理员 |
+| 自己的账号（`invoke superuser` 建的，§1） | App 与网页中的全部操作，含运维；运行 `setup` 与 `accounts` | 超级管理员 |
 | `bom-ledger` | `import-orders`、`import-taobao`、`import-images`、`import-bom` | 组「导入」，另有「管理员」标记（新建参数模板与订单状态需要），不能管理账号 |
 
-SSH 登录 cn-tx-bj3-c9，在服务器本机请求 `admin` 的令牌，不要从外部经公网发送用户名与密码：
+第一次部署时，令牌只需要在网页上手工生成一次：
+
+1. 用自己的账号登录网页，在用户设置的「安全 → 访问令牌」中生成一个临时令牌，只显示一次。
+2. 在运行 `bom-ledger` 的机器上读入它，不留在 shell 的历史中，再初始化并建导入账号：
+
+   ```bash
+   read -rs INVENTREE_API_TOKEN && export INVENTREE_API_TOKEN   # 粘贴后回车，屏幕上不显示
+   bom-ledger setup
+   bom-ledger accounts --user <自己的用户名>
+   ```
+
+3. `accounts` 输出 `bom-ledger` 的令牌，同样只显示一次。存成只有自己能读的文件：
+
+   ```bash
+   mkdir -p ~/.config/bom-ledger && (umask 077 && cat > ~/.config/bom-ledger/token)   # 粘贴后回车，再按 Ctrl-D
+   ```
+
+4. 回到网页的同一处，吊销第 1 步的临时令牌。
+
+以后导入都用 `bom-ledger` 的令牌。命令只读环境变量，不读这个文件，每次打开终端后运行：
 
 ```bash
-curl -s -u <管理员用户名> "http://localhost:<端口>/api/user/token/?name=admin-$(date +%s)"
+export INVENTREE_API_TOKEN=$(cat ~/.config/bom-ledger/token)
 ```
 
-- 只给用户名时 curl 提示输入密码，密码不留在 shell 的历史中；返回 JSON 中的 `token` 即是。
-- `name` 要唯一，原因见 `tests/README.md` §1。
-- 写法与一次性实例、CI 中取令牌的相同，尚未在正式实例上运行；部署时核对。
-
-用这个令牌运行 `bom-ledger setup` 与 `bom-ledger accounts --user <自己的用户名>`。后者输出 `bom-ledger` 的令牌，以后的导入都用它。自己的账号还没有密码，用 `admin` 登录网页，在管理中心的用户页设置。
+- 再运行 `setup` 或 `accounts` 时，照第 1、2 步重新生成临时令牌，用完吊销。
+- `bom-ledger` 的令牌丢失或到期时，运行 `bom-ledger accounts --user <自己的用户名> --new-token` 换一个，旧的在网页中吊销。令牌默认一年到期。
+- 用运行镜像时，把上面的 `bom-ledger` 换成 §5 的 `docker run …`。
+- 1.8.0 的新实例不能再用 `curl -u` 取令牌，不要为此打开 `auth_methods` 中的 `basic`。
+- 忘记自己的密码、又没有别的超级管理员时，在服务器上运行 `docker compose run --rm inventree-server invoke superuser` 另建一个。
+- 已经有 `admin` 的实例，确认自己的账号能登录后，可以在管理中心的用户页停用它。
 
 ## 4. 备份与恢复
 
