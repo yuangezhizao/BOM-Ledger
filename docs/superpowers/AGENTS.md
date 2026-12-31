@@ -102,6 +102,8 @@
 | 在 PR 上验证 `publish-image`；从 run 中取结果、核对包与签名；本机核对 `:dev` 的判定 | [PR3 plan](plans/2026-12-16-bom-ledger-github-actions-ci.md) 附录 A.3、A.4、A.6 |
 | 本机实例有真实数据时，另起一个空实例跑集成测试 | [PR7 plan](plans/2026-12-24-taobao-orders.md) 附录 A.1 |
 | 在有开发实例的机器上试改 `scripts/inventree-dev.sh`；升级 InvenTree 前用真实备份演练，核对数据没有变 | [PR12 plan](plans/2026-12-29-inventree-1.8.0-upgrade.md) 附录 A.1、A.2 |
+| 用开发实例的数据另起一个预览实例，给作者看效果 | [PR13 plan](plans/2026-12-30-inventree-settings.md) 附录 A.1 |
+| 用无头浏览器登录 InvenTree，核对页面或截图 | [PR13 plan](plans/2026-12-30-inventree-settings.md) 附录 A.2 |
 | 空实例上的集成测试越跑越慢；逐处破坏代码，看测试能不能发现 | [`tests/README.md`](../../tests/README.md) §5 |
 | 改备份脚本 | [`tests/README.md`](../../tests/README.md) §6 |
 | 持久存储读出来是空的或很慢；在作者的 Chrome 中打开授权页；后台登录 MCP | [`.cursor/AGENTS.md`](../../.cursor/AGENTS.md) |
