@@ -1,10 +1,12 @@
 import openpyxl
+import pytest
 from click.testing import CliRunner
 
 from bom_ledger import cli
 from bom_ledger.cli import main
 from bom_ledger.image_sync import ImageSyncResult
 from bom_ledger.orders_sync import OrderSyncResult
+from bom_ledger.setup_data import Basics
 from bom_ledger.taobao_map import update_map
 from bom_ledger.taobao_orders import read_hars
 from bom_ledger.taobao_sync import TaobaoSyncResult
@@ -85,6 +87,69 @@ def test_missing_settings_print_one_line_instead_of_a_traceback(monkeypatch):
     assert result.exit_code == 1
     assert "需要设置 INVENTREE_API_HOST 与 INVENTREE_API_TOKEN" in result.output
     assert "Traceback" not in result.output
+
+
+def run_setup(monkeypatch, changes):
+    """setup 的各步换成替身，calls 记下调用的顺序。"""
+    calls = []
+
+    def step(name, result=None):
+        return lambda *args: calls.append(name) or result
+
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    for name, result in {
+        "check_timezone": None,
+        "check_plugins": None,
+        "ensure_basics": Basics(inbox=1, cabinet=2, bags=3, lcsc=4, component_root=5),
+        "ensure_drawers": (45, 0, 1),
+        "ensure_settings": changes,
+        "ensure_plugins": None,
+        "keep_depleted_stock": 6,
+        "ensure_upload_limit": 30,
+    }.items():
+        monkeypatch.setattr(cli, name, step(name, result))
+    result = CliRunner().invoke(main, ["setup"])
+    assert result.exit_code == 0, result.output
+    return result.output.splitlines(), calls
+
+
+def test_setup_lists_the_settings_it_changed(monkeypatch):
+    lines, calls = run_setup(monkeypatch, ["启用报告 否 → 是", "库存历史 否 → 是"])
+    assert lines == [
+        "待分拣区=1 元件柜=2 项目袋=3 立创商城=4",
+        "抽屉 45（新建 0，移回 1），插件 2 个已启用，归零不删 改动库存项 6，单个文件最大 30 MB",
+        "系统设置 9 项，改动 2：启用报告 否 → 是，库存历史 否 → 是",
+    ]
+    # 先查时区与插件，有缺的什么都不写；先改设置再启用插件，定时任务才会注册；先改默认值再逐条改库存项
+    assert calls[:2] == ["check_timezone", "check_plugins"]
+    assert calls.index("ensure_settings") < calls.index("ensure_plugins")
+    assert calls.index("ensure_settings") < calls.index("keep_depleted_stock")
+
+
+@pytest.mark.parametrize("leftover", [[], [{"key": "bom-ledger-stock-history", "active": True, "is_installed": False}]])
+def test_setup_writes_nothing_when_a_plugin_is_missing(monkeypatch, leftover):
+    """只更新了代码、没有重新装插件时：先关掉自带的自动记录再报错，库存历史就没有人记了。
+
+    从备份恢复到新实例时，插件的记录在数据库中、仍是启用的，文件却不在，同样算缺。
+    """
+
+    class OnlyBarcodes:
+        def list(self, path, **params):
+            if path == "admin/config/":
+                return [{"key": "INVENTREE_TIMEZONE", "source": "env"}]
+            assert path == "plugins/", "报错之前不应再读写别的"
+            return [{"key": "bom-ledger-barcodes", "active": True, "is_installed": True}, *leftover]
+
+    monkeypatch.setattr(cli, "_client", OnlyBarcodes)
+    result = CliRunner().invoke(main, ["setup"])
+    assert result.exit_code == 1
+    assert "没有插件 bom-ledger-stock-history" in result.output
+    assert "scripts/inventree-plugin.sh" in result.output
+
+
+def test_setup_without_changes(monkeypatch):
+    lines, _ = run_setup(monkeypatch, [])
+    assert lines[2] == "系统设置 9 项，改动 0"
 
 
 class FakeLocations:

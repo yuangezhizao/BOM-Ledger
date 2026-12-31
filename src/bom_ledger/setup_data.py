@@ -8,9 +8,35 @@ COMPONENT_ROOT = "元器件"
 # 两个元件柜：(柜, ((列, 抽屉数, 抽屉高 cm), …))，抽屉从上往下编号（spec 2026-12-22 §2.1、Q3）。
 CABINET_LAYOUT = (("A", (("L", 18, 4), ("R", 9, 8))), ("B", (("L", 9, 8), ("R", 9, 8))))
 SIDES = {"L": "左", "R": "右"}
-PLUGIN_SLUG = "bom-ledger-barcodes"
-CURRENCY = "CNY"
+BARCODES_SLUG = "bom-ledger-barcodes"
+STOCK_HISTORY_SLUG = "bom-ledger-stock-history"
+PLUGINS = (BARCODES_SLUG, STOCK_HISTORY_SLUG)
 UPLOAD_LIMIT_MB = 30
+
+
+@dataclass(frozen=True)
+class Setting:
+    key: str
+    value: bool | int | str
+    name: str
+
+
+# 固化的系统设置：在网页上改了，再运行 setup 时会改回；不在表中的不动。只放已经稳定的，各项的作用见 docs/settings.md §1。
+SETTINGS = (
+    # 默认为美元。空实例上先设好再导入，否则已有零件的价格要由后台分批重算，每次最多 250 种。
+    Setting("INVENTREE_DEFAULT_CURRENCY", "CNY", "默认货币"),
+    Setting("STOCK_DELETE_DEPLETED_DEFAULT", False, "归零时删除库存项"),
+    Setting("REPORT_ENABLE", True, "启用报告"),
+    Setting("BARCODE_STORE_RESULTS", True, "存储条形码结果"),
+    # 默认 100 条，盘点时很快就被挤掉。
+    Setting("BARCODE_RESULTS_MAX_NUM", 5000, "扫码记录条数"),
+    # 0 为关掉自带的自动记录，它给全部零件各记一条；由库存历史插件代替，插件要用定时任务。
+    # 要在打开库存历史之前：两次写入之间断开时，自带的每日任务会给全部零件各记一条。
+    Setting("STOCKTAKE_AUTO_DAYS", 0, "自动盘点周期"),
+    Setting("STOCKTAKE_ENABLE", True, "库存历史"),
+    Setting("ENABLE_PLUGINS_SCHEDULE", True, "插件的定时任务"),
+    Setting("REGIONAL_LOCALE", "zh-Hans-CN", "地区格式"),
+)
 
 
 @dataclass(frozen=True)
@@ -95,29 +121,55 @@ def ensure_drawers(client: Client, cabinet_root: int) -> tuple[int, int, int]:
     return len(specs), created, moved
 
 
-def ensure_plugin(client: Client) -> bool:
-    """启用条码插件，返回本次是否启用；插件文件不在实例中时报错。"""
-    plugin = next((p for p in client.list("plugins/") if p.get("key") == PLUGIN_SLUG), None)
-    if plugin is None:
-        raise InvenTreeError(
-            f"InvenTree 中没有条码插件 {PLUGIN_SLUG}；先在实例所在的机器上运行 bash scripts/inventree-plugin.sh <实例目录>"
-        )
-    if plugin.get("active"):
-        return False
-    client.patch(f"plugins/{PLUGIN_SLUG}/activate/", {"active": True})
-    return True
+def check_timezone(client: Client) -> None:
+    """时区没有写在实例的 .env 中时报错。它是启动配置，接口改不了，也只给出来源、不给出值。
 
-
-def ensure_currency(client: Client) -> bool:
-    """把默认货币设为人民币，返回本次是否改动。InvenTree 默认为美元，零件的价格会从人民币换算成美元显示。
-
-    改动后 InvenTree 立即更新汇率，已有零件的价格由后台分批重算，每次最多 250 种；空实例上先设好再导入就不必重算。
+    漏设时没有任何提示，而北京时间 0–8 点的盘点日期与库存历史会记成前一天，事后改不了（spec 2026-12-30 §2.10）。
     """
-    path = "settings/global/INVENTREE_DEFAULT_CURRENCY/"
-    if client.get(path)["value"] == CURRENCY:
-        return False
-    client.patch(path, {"value": CURRENCY})
-    return True
+    if not any(c["key"] == "INVENTREE_TIMEZONE" and c["source"] == "env" for c in client.list("admin/config/")):
+        raise InvenTreeError(
+            "InvenTree 没有设时区，日期会按 UTC 记；在实例目录的 .env 中加一行 INVENTREE_TIMEZONE=Asia/Shanghai，"
+            "运行 docker compose up -d 后再试"
+        )
+
+
+def check_plugins(client: Client) -> dict[str, bool]:
+    """本仓库的插件是否已启用；插件文件不在实例中时报错。
+
+    要在改设置之前调用：SETTINGS 会关掉自带的自动记录，插件没有装好时库存历史就没有人记了。
+    """
+    # 文件不在时，列表中仍有以前的记录，is_installed 为否：从备份恢复到新实例时就是这样。
+    active = {p["key"]: bool(p.get("active")) for p in client.list("plugins/") if p.get("is_installed")}
+    if missing := [slug for slug in PLUGINS if slug not in active]:
+        raise InvenTreeError(
+            f"InvenTree 中没有插件 {'、'.join(missing)}；先在实例所在的机器上运行 bash scripts/inventree-plugin.sh <实例目录>"
+        )
+    return {slug: active[slug] for slug in PLUGINS}
+
+
+def ensure_plugins(client: Client) -> None:
+    """启用本仓库的插件；缺任何一个时报错，一个都不启用。"""
+    for slug, active in check_plugins(client).items():
+        if not active:
+            client.patch(f"plugins/{slug}/activate/", {"active": True})
+
+
+def _show(value) -> str:
+    if isinstance(value, bool):
+        return "是" if value else "否"
+    return str(value) or "空"
+
+
+def ensure_settings(client: Client) -> list[str]:
+    """把 SETTINGS 中的设置改成固化的值，返回改动的说明，如「启用报告 否 → 是」。"""
+    changed = []
+    for setting in SETTINGS:
+        path = f"settings/global/{setting.key}/"
+        current = client.get(path)["value"]
+        if current != setting.value:
+            client.patch(path, {"value": setting.value})
+            changed.append(f"{setting.name} {_show(current)} → {_show(setting.value)}")
+    return changed
 
 
 def ensure_upload_limit(client: Client) -> int:
@@ -130,12 +182,10 @@ def ensure_upload_limit(client: Client) -> int:
 
 
 def keep_depleted_stock(client: Client) -> int:
-    """库存归零时不删库存项：改全局默认值，并把已有库存项逐条改掉，返回改动的库存项数（spec 2026-12-22 Q7）。
+    """已有的库存项归零时也不删：逐条改掉，返回改动的库存项数（spec 2026-12-22 Q7）。新库存项的默认值在 SETTINGS 中。
 
     InvenTree 1.8.0 的库存列表仍不能按 delete_on_deplete 过滤，只能全部列出后逐条检查。
     """
-    if client.get("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/")["value"] is not False:
-        client.patch("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/", {"value": False})
     changed = 0
     for item in client.list("stock/"):
         if item.get("delete_on_deplete"):

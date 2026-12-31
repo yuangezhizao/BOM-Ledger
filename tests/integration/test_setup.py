@@ -1,12 +1,14 @@
 import pytest
 
 from bom_ledger.setup_data import (
-    PLUGIN_SLUG,
+    PLUGINS,
+    SETTINGS,
+    check_timezone,
     drawer_specs,
     ensure_basics,
-    ensure_currency,
     ensure_drawers,
-    ensure_plugin,
+    ensure_plugins,
+    ensure_settings,
     ensure_upload_limit,
     keep_depleted_stock,
 )
@@ -44,23 +46,48 @@ def test_cabinet_drawers_are_idempotent(client, basics):
         assert drawers[(cabinets[cabinet], name)] == description
 
 
-def test_plugin_is_enabled(client):
-    ensure_plugin(client)
-    ensure_plugin(client)
-    assert client.get(f"plugins/{PLUGIN_SLUG}/")["active"] is True
+def test_plugins_are_enabled(client):
+    ensure_plugins(client)
+    ensure_plugins(client)
+    assert [client.get(f"plugins/{slug}/")["active"] for slug in PLUGINS] == [True, True]
+
+
+def test_timezone_is_set_in_the_env_file(client):
+    check_timezone(client)
+
+
+def test_settings_are_restored_and_others_are_left_alone(client):
+    ensure_settings(client)
+    before = {s["key"]: s["value"] for s in client.list("settings/global/")}
+    other = {"CURRENCY_UPDATE_INTERVAL": 3}
+    changed = {
+        "INVENTREE_DEFAULT_CURRENCY": "USD",
+        "STOCK_DELETE_DEPLETED_DEFAULT": True,
+        "REPORT_ENABLE": False,
+        "BARCODE_STORE_RESULTS": False,
+        "BARCODE_RESULTS_MAX_NUM": 100,
+        "STOCKTAKE_ENABLE": False,
+        "STOCKTAKE_AUTO_DAYS": 7,
+        "ENABLE_PLUGINS_SCHEDULE": False,
+        "REGIONAL_LOCALE": "",
+    }
+    assert set(changed) == {s.key for s in SETTINGS}
+    try:
+        for key, value in (changed | other).items():
+            client.patch(f"settings/global/{key}/", {"value": value})
+        assert len(ensure_settings(client)) == len(SETTINGS)
+        assert ensure_settings(client) == []
+        after = {s["key"]: s["value"] for s in client.list("settings/global/")}
+        assert {k: v for k, v in after.items() if v != before.get(k)} == other
+    finally:
+        client.patch("settings/global/CURRENCY_UPDATE_INTERVAL/", {"value": 1})
+        ensure_settings(client)
 
 
 def test_depleted_stock_is_kept(client):
     keep_depleted_stock(client)
     assert keep_depleted_stock(client) == 0
-    assert client.get("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/")["value"] is False
     assert not [i["pk"] for i in client.list("stock/") if i["delete_on_deplete"]]
-
-
-def test_default_currency_is_cny(client):
-    ensure_currency(client)
-    assert ensure_currency(client) is False
-    assert client.get("settings/global/INVENTREE_DEFAULT_CURRENCY/")["value"] == "CNY"
 
 
 def test_upload_limit_is_raised_but_never_lowered(client):

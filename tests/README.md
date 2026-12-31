@@ -50,10 +50,12 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
 | `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
-| `unit/test_setup_data.py` | `setup_data.py` 的抽屉布局 |
+| `unit/test_stock_history_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_stock_history.py` |
+| `unit/test_setup_data.py` | `setup_data.py` 的抽屉布局、系统设置与时区检查 |
 | `unit/test_labels.py` | `labels.py` |
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
+| `integration/test_stock_history.py` | 库存历史插件（在实例中） |
 | `integration/test_orders.py` | `orders_sync.py` |
 | `integration/test_bom.py` | `bom_sync.py` |
 | `integration/test_images.py` | `image_sync.py`、`inventree_client.py` 的 `upload` |
@@ -115,7 +117,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 分页结果取到最后一页。
   - `find_one` 不把 None 当成字符串比较。
   - 403 时提示该用哪个账号的令牌。
-- `test_cli.py`：版本号；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；`import-orders` 列出等发票的订单；两者都列出已完成的采购单没有写入的参数；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容；`import-bom` 逐字核对输出，按索引的顺序导入，全部核对完才连接 InvenTree。
+- `test_cli.py`：版本号；`setup` 列出改动的设置，时区与插件在写入之前检查，缺插件时什么都不写；坏文件在连接 InvenTree 之前报错；`import-orders`、`import-taobao` 只在改过在途采购单时多输出一行；`import-orders` 列出等发票的订单；两者都列出已完成的采购单没有写入的参数；错误只输出一行提示；文件参数拒绝目录；`labels` 批量打印时抽屉重名、所在的柜不存在或不在它的柜下就报错（替身客户端）；`match-taobao` 与 `archive-taobao` 不连 InvenTree，`--account` 不接受昵称；`import-taobao` 提示还没核对完的商品；`import-images` 用 `--images` 下的两个图片目录，可以不给 HAR，列出没有图与没取到的零件，坏 HAR 在连接之前报错；`prepare-bom` 不连 InvenTree，列出带不回来的内容；`import-bom` 逐字核对输出，按索引的顺序导入，全部核对完才连接 InvenTree。
 - `test_bom_sheet.py`：读原始导出与整理表；空表、同名的列、缺「选用」「备注」时报错，编号与值对不上的当作没有编号，行尾省略空单元格的也能读。
   - 按列名读，列的位置可以挪动；「选用」接受几种分隔符，`none` 之类的不当作编号；数字读成文字。
   - 「选用」写了别的内容、数量不是正整数、认不出是什么料、缺列时报错，指出文件与行号。
@@ -136,7 +138,8 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
   - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
   - 恰好一条记录时返回对象，没有时返回 None，多于一条时返回 error；不认识的码不查询。
-- `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量。
+- `test_stock_history_plugin.py`：库存历史插件的编排，数据库的表与 InvenTree 的函数用照 1.8.0 源码写的替身。没有变化的不记，新的一天另记、当天再变就换掉，用光的记 0，从来没有库存的不记；写入时过了午夜、有日期在未来的记录、InvenTree 没有写下时，已有的记录都不丢；当天有两条时合成一条；锁住前变回的不写也不计数；一种料出错不影响其他料；先锁住零件再比较；动作的每个请求只运行一次，返回自己的个数。锁只核对次序，真正的并发要在实例上试。接口不能写过去的日期，跨天的情况只在这里覆盖。
+- `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量；逐项核对系统设置的目标值，自带的自动记录先于库存历史写入，相同的不写入，不同的改回并列出改动前后的值；时区不是由 `.env` 设置时报错。
 - `test_labels.py`：标签码与 InvenTree 自带的库位码写法相同；只印描述中 ASCII 的最后一段；图片宽 384、每张高 200，逐个模块核对每张的二维码；小标签每张高 112、每个模块 4 点，只印库位名。
 - `test_archive.py`：索引按下单时间升序；只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 - `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；同一订单在一份或多份 HAR 中重复时取进度更高的一份，不认识的状态留给导入时报错；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
@@ -152,7 +155,8 @@ export BOM_LEDGER_TEST_INSTANCE=1
 
 ### 2.2 集成测试覆盖的内容
 
-- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；全局设置与已有库存项都改为归零不删，默认货币改为人民币，再执行不改动；上传上限只调高不调低。
+- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；两个插件都已启用；固化的系统设置改掉后都能改回，再执行不改动，其他设置不变；已有库存项都改为归零不删；时区由 `.env` 设置；上传上限只调高不调低。
+- `test_stock_history.py`：库存历史插件，用它的动作立即运行，不等每小时的定时任务；定时任务可能抢先记下，所以有变化时核对历史，不核对动作返回的个数。收货后记一条，没有变化不再记，当天再变与归零时换成最新的数量；金额按采购价；移库与停用的零件不记，「隔离」的不算在库；打开「排除外部库位」时，外部库位与没有库位的仍算在内、不反复重写；库存历史关掉时不丢当天已有的一条；定时任务已注册，自带的自动记录已关掉。
 - `test_barcodes.py`：导入一张合成的已签收订单后，合成的立创袋码打开该库存项，`<订单编号>-ZH` 打开该采购单，InvenTree 自带的库位码照旧可用；计数为 0 后库存项仍在、写了 `stocktake_date`，不在「在库」列表中；标签的二维码打开对应库位；`labels` 写出单个库位与全部抽屉的文件，库位不存在时报错。
 - `test_orders.py`：
   - 导入可重复执行，已取消的订单不建采购单。
@@ -185,13 +189,13 @@ export BOM_LEDGER_TEST_INSTANCE=1
 ## 5. 注意
 
 - 集成测试会写入数据，只能指向一次性实例，绝不能指向 cn-tx-bj3-c9 上的正式实例。
-- 条码插件不随实例自动安装：CI 与 Cloud Agent 的 `install` 都运行 `scripts/inventree-plugin.sh`；自建的实例，或改了插件之后，跑集成测试前先运行 `bash scripts/inventree-plugin.sh <实例目录>`。
+- 本仓库的插件不随实例自动安装：CI 与 Cloud Agent 的 `install` 都运行 `scripts/inventree-plugin.sh`；自建的实例，或改了插件之后，跑集成测试前先运行 `bash scripts/inventree-plugin.sh <实例目录>`。
 - 实例中有真实的立创订单（订单编号为 `SO` 加数字）时，`integration/conftest.py` 的 `client` 使整组集成测试报错，不写入任何对象：这样的实例是留给作者检查真实数据的。改看 CI，或换成全新实例（根目录 `README.md`「开发」）；每个新的 Cloud Agent 启动时实例都是空的。
 - 只有 `test_orders_import_is_idempotent` 用固定的 SO-T1 至 SO-T3，它只验证幂等；其余集成测试的编号每次运行都不同，所以可以在同一个实例上反复运行。
 - 先写测试再实现时，新测试会在尚未修改的代码上真实写入；留下的对象要手工清理，或换成全新实例。
 - 测试的订单编号都以 `SO-` 开头，C 编号都在 10 位以上，不会与真实订单、真实商品编号相同。
-- 空实例上越跑越慢、个别测试像卡住时，是积累了几百张测试订单（有的测试每看一个参数就取一次全部采购单）。重置后全部测试约 45 秒：先 `docker compose down`，用 `sudo` 删去实例目录下的 `inventree-data`，再启动并装条码插件。
-- 要确认测试真能发现错误时，逐处破坏代码再运行。在 `/tmp` 的副本中做，`PYTHONPATH` 指向副本的 `src`，改文件用绝对路径；用相对路径时容易改到工作区，测的却是副本，得出错误的结论。
+- 空实例上越跑越慢、个别测试像卡住时，是积累了几百张测试订单（有的测试每看一个参数就取一次全部采购单）。重置后全部测试约 45 秒：先 `docker compose down`，用 `sudo` 删去实例目录下的 `inventree-data`，再启动并装插件。
+- 要确认测试真能发现错误时，逐处破坏代码再运行。在 `/tmp` 的副本中做，`PYTHONPATH` 指向副本的 `src`，改文件用绝对路径；用相对路径时容易改到工作区，测的却是副本，得出错误的结论。改坏后马上改回、文件大小又相同时，Python 会继续用旧的编译缓存，改回的代码仍显示失败；运行时加 `PYTHONDONTWRITEBYTECODE=1`，或先删去 `__pycache__`。
 
 ## 6. 备份脚本
 

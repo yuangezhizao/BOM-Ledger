@@ -19,12 +19,15 @@ from bom_ledger.lcsc_orders import read_order_files
 from bom_ledger.orders_sync import sync_orders
 from bom_ledger.setup_data import (
     CABINET,
-    CURRENCY,
+    PLUGINS,
+    SETTINGS,
+    check_plugins,
+    check_timezone,
     drawer_specs,
     ensure_basics,
-    ensure_currency,
     ensure_drawers,
-    ensure_plugin,
+    ensure_plugins,
+    ensure_settings,
     ensure_upload_limit,
     keep_depleted_stock,
 )
@@ -65,19 +68,24 @@ def main():
 
 @main.command()
 def setup():
-    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，启用条码插件，库存归零不删，默认货币设为人民币，上传上限调到 30 MB（可重复执行）。"""
+    """创建库位树与元件柜抽屉、立创商城供应商与零件分类，固化系统设置，启用插件，库存归零不删（可重复执行）。"""
     client = _client()
+    # 先检查再写：缺了哪一样都停在这里，不留下写了一半的实例
+    check_timezone(client)
+    check_plugins(client)
     b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
     drawers, created, moved = ensure_drawers(client, b.cabinet)
-    ensure_plugin(client)
+    # 先改设置：插件的定时任务打开后，启用插件时才会注册；归零不删的默认值改掉后，新库存项才不用再改
+    changes = ensure_settings(client)
+    ensure_plugins(client)
     changed = keep_depleted_stock(client)
-    ensure_currency(client)
     limit = ensure_upload_limit(client)
     click.echo(
-        f"抽屉 {drawers}（新建 {created}，移回 {moved}），条码插件已启用，归零不删 改动库存项 {changed}，"
-        f"默认货币 {CURRENCY}，单个文件最大 {limit} MB"
+        f"抽屉 {drawers}（新建 {created}，移回 {moved}），插件 {len(PLUGINS)} 个已启用，"
+        f"归零不删 改动库存项 {changed}，单个文件最大 {limit} MB"
     )
+    click.echo(f"系统设置 {len(SETTINGS)} 项，改动 {len(changes)}" + (f"：{'，'.join(changes)}" if changes else ""))
 
 
 @main.command()
