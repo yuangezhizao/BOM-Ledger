@@ -50,7 +50,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
 | `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
-| `unit/test_setup_data.py` | `setup_data.py` 的抽屉布局 |
+| `unit/test_setup_data.py` | `setup_data.py` 的抽屉布局与系统设置 |
 | `unit/test_labels.py` | `labels.py` |
 | `integration/test_setup.py` | `setup_data.py` |
 | `integration/test_barcodes.py` | 条码插件（在实例中）、`setup_data.py` 的归零不删与 `labels` 命令 |
@@ -136,7 +136,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 立创袋码解析出订单编号与 C 编号；缺这两项、InvenTree 自带的库位码与袋子上的一维码不认。
   - 送货单码去掉发货仓后缀；小写后缀、没有后缀的不认。
   - 恰好一条记录时返回对象，没有时返回 None，多于一条时返回 error；不认识的码不查询。
-- `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量。
+- `test_setup_data.py`：两个元件柜共 45 个抽屉，名称与描述照布局常量；系统设置相同的不写入，不同的改回并列出改动前后的值。
 - `test_labels.py`：标签码与 InvenTree 自带的库位码写法相同；只印描述中 ASCII 的最后一段；图片宽 384、每张高 200，逐个模块核对每张的二维码；小标签每张高 112、每个模块 4 点，只印库位名。
 - `test_archive.py`：索引按下单时间升序；只归档已签收的订单，列名与对账单相同；收货人、快递单号、发票号与开票时间不进归档；重复运行不改文件，新订单补进索引；内容不同时报错且不写入；小计金额不是数字时只报一行错误；`archive-orders` 不连 InvenTree。
 - `test_taobao_orders.py`：读出订单与商品，含 skuId、退款状态、平台与优惠前的价格；同一订单在一份或多份 HAR 中重复时取进度更高的一份，不认识的状态留给导入时报错；数量或金额无效时报错并指出订单，不是订单列表的文件报错；缺字段或没有商品时报错并指出文件与订单，可以为空的字段为 null 时当作空；空页可以有，整份文件没有订单时报错。
@@ -152,7 +152,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 
 ### 2.2 集成测试覆盖的内容
 
-- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；全局设置与已有库存项都改为归零不删，默认货币改为人民币，再执行不改动；上传上限只调高不调低。
+- `test_setup.py`：基础数据可重复创建，供应商与分类根节点的属性正确；45 个抽屉建在 `元件柜/A`、`元件柜/B` 下，再执行不新建；被挪到另一个抽屉下的抽屉由 `setup` 移回；条码插件已启用；固化的系统设置改掉后都能改回，再执行不改动，其他设置不变；已有库存项都改为归零不删；上传上限只调高不调低。
 - `test_barcodes.py`：导入一张合成的已签收订单后，合成的立创袋码打开该库存项，`<订单编号>-ZH` 打开该采购单，InvenTree 自带的库位码照旧可用；计数为 0 后库存项仍在、写了 `stocktake_date`，不在「在库」列表中；标签的二维码打开对应库位；`labels` 写出单个库位与全部抽屉的文件，库位不存在时报错。
 - `test_orders.py`：
   - 导入可重复执行，已取消的订单不建采购单。

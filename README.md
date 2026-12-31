@@ -49,6 +49,7 @@ export INVENTREE_API_TOKEN=<InvenTree 令牌>
 | [`docs/orders.md`](docs/orders.md) | 导出与导入立创订单、归档、淘宝采购、补商品图片，以及导入后在 InvenTree 中怎么看 |
 | [`docs/bom.md`](docs/bom.md) | 导出、整理、归档与导入 BOM，看缺哪些料 |
 | [`docs/stocktake.md`](docs/stocktake.md) | 打印抽屉标签、安装扫码用的 App、用 App 盘点 |
+| [`docs/settings.md`](docs/settings.md) | `setup` 固化哪些设置、什么时候运行，报告与显示偏好 |
 | [`docs/cli.md`](docs/cli.md) | 查命令的参数、环境变量、输出与报错 |
 | [`tests/README.md`](tests/README.md) | 运行测试、测试的目录与新增约定 |
 

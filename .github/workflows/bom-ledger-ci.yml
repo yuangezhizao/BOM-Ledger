@@ -147,9 +147,12 @@ jobs:
           run=(docker run --rm --network "${INVENTREE_NETWORK}" -e INVENTREE_API_HOST=http://inventree-server:8000 -e INVENTREE_API_TOKEN)
           out=$("${run[@]}" "${IMAGE}" setup)
           echo "setup：${out}"
-          first=${out%%$'\n'*} second=${out#*$'\n'}
-          [[ "${first}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的第一行输出不对"; exit 1; }
-          [[ "${second}" =~ ^抽屉\ 45（新建\ [0-9]+，移回\ [0-9]+），条码插件已启用，归零不删\ 改动库存项\ [0-9]+，默认货币\ CNY，单个文件最大\ [0-9]+\ MB$ ]] || { echo "::error::setup 的第二行输出不对"; exit 1; }
+          mapfile -t lines <<<"${out}"
+          [ "${#lines[@]}" = 3 ] || { echo "::error::setup 应输出 3 行，实际 ${#lines[@]} 行"; exit 1; }
+          [[ "${lines[0]}" =~ ^待分拣区=[0-9]+\ 元件柜=[0-9]+\ 项目袋=[0-9]+\ 立创商城=[0-9]+$ ]] || { echo "::error::setup 的第一行输出不对"; exit 1; }
+          [[ "${lines[1]}" =~ ^抽屉\ 45（新建\ [0-9]+，移回\ [0-9]+），插件\ 1\ 个已启用，归零不删\ 改动库存项\ [0-9]+，单个文件最大\ [0-9]+\ MB$ ]] || { echo "::error::setup 的第二行输出不对"; exit 1; }
+          # 集成测试已改好全部设置，这里不应再有改动
+          [ "${lines[2]}" = "系统设置 6 项，改动 0" ] || { echo "::error::setup 的第三行输出应为「系统设置 6 项，改动 0」"; exit 1; }
           # labels 用 Pillow 画图：slim 镜像缺系统库时只有在镜像中运行才会发现；输出写到容器内的 /tmp
           out=$("${run[@]}" "${IMAGE}" labels A-L01 --small --out /tmp/labels)
           echo "labels：${out}"

@@ -1,4 +1,20 @@
-from bom_ledger.setup_data import drawer_specs
+from bom_ledger.setup_data import SETTINGS, drawer_specs, ensure_settings
+
+
+class FakeSettings:
+    """只实现全局设置的读写；writes 记下写过的设置。"""
+
+    def __init__(self, values=None):
+        self.values = {s.key: s.value for s in SETTINGS} | (values or {})
+        self.writes = []
+
+    def get(self, path):
+        return {"value": self.values[path.removeprefix("settings/global/").rstrip("/")]}
+
+    def patch(self, path, data):
+        key = path.removeprefix("settings/global/").rstrip("/")
+        self.values[key] = data["value"]
+        self.writes.append(key)
 
 
 def test_drawers_follow_the_two_cabinets():
@@ -11,3 +27,16 @@ def test_drawers_follow_the_two_cabinets():
     assert specs[27] == ("B", "B-L01", "左列第 1 抽 · 8 cm")
     assert specs[-1] == ("B", "B-R09", "右列第 9 抽 · 8 cm")
     assert sum(1 for cabinet, _, _ in specs if cabinet == "A") == 27
+
+
+def test_settings_already_in_place_are_not_written():
+    client = FakeSettings()
+    assert ensure_settings(client) == []
+    assert client.writes == []
+
+
+def test_changed_settings_are_put_back_and_reported():
+    client = FakeSettings({"INVENTREE_DEFAULT_CURRENCY": "USD", "REPORT_ENABLE": False, "REGIONAL_LOCALE": ""})
+    assert ensure_settings(client) == ["默认货币 USD → CNY", "启用报告 否 → 是", "地区格式 空 → zh-Hans-CN"]
+    assert client.writes == ["INVENTREE_DEFAULT_CURRENCY", "REPORT_ENABLE", "REGIONAL_LOCALE"]
+    assert ensure_settings(client) == []

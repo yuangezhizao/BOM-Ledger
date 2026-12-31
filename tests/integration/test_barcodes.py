@@ -7,7 +7,7 @@ from bom_ledger.cli import main
 from bom_ledger.labels import location_barcode
 from bom_ledger.lcsc_orders import read_order_file
 from bom_ledger.orders_sync import sync_orders
-from bom_ledger.setup_data import ensure_drawers, ensure_plugin, keep_depleted_stock
+from bom_ledger.setup_data import ensure_drawers, ensure_plugins, ensure_settings
 
 pytestmark = pytest.mark.integration
 
@@ -15,8 +15,8 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def received(client, basics, make_order_file):
     """一张已签收的合成订单，收货后的库存项；先改设置，新收货的库存项归零不删。"""
-    ensure_plugin(client)
-    keep_depleted_stock(client)
+    ensure_settings(client)
+    ensure_plugins(client)
     run = uuid.uuid4().int % 10**9
     order_no, c_code = f"SO-B{run}", f"C96{run:09d}1"
     row = (
