@@ -98,7 +98,7 @@ class FakeInvenTree:
             return self._add(path, {**data, "status": PENDING, "status_custom_key": None})
         if path == "order/po-line/":
             self._locked(data["order"])
-            # 默认并入同一零件已有的行（InvenTree 1.7.6 的 PurchaseOrderLineItemViewSet.create）
+            # 默认并入同一零件已有的行（InvenTree 的 PurchaseOrderLineItemViewSet.create）
             data = {
                 **data,
                 "purchase_price": str(round(Decimal(data["purchase_price"]), 6)),

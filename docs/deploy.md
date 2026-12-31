@@ -8,8 +8,10 @@
 
 ```bash
 mkdir -p ~/inventree && cd ~/inventree
-for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.7.6/contrib/container/$f"; done
-# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.7.6，另加一行 INVENTREE_TIMEZONE=Asia/Shanghai
+for f in docker-compose.yml .env Caddyfile; do curl -fsSL -o "$f" "https://raw.githubusercontent.com/inventree/InvenTree/1.8.0/contrib/container/$f"; done
+# 编辑 .env：INVENTREE_SITE_URL="http://<公网 IP>:<端口>"，INVENTREE_HTTP_PORT=<端口>，INVENTREE_DB_PASSWORD 改成随机值，INVENTREE_TAG=1.8.0
+# 另加两行：INVENTREE_TIMEZONE=Asia/Shanghai
+#           INVENTREE_ALLOWED_HOSTS=<公网 IP>,localhost,127.0.0.1,inventree-server
 cat > docker-compose.override.yml <<'YAML'
 services:
   inventree-proxy:
@@ -21,9 +23,10 @@ docker compose run --rm inventree-server invoke superuser
 docker compose up -d
 ```
 
-- 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.7.6，升级前先在一次性实例上跑集成测试。
+- 镜像（`INVENTREE_TAG`）与下载的 compose 文件都锁定为开发时验证过的 1.8.0，升级见 §6。
 - 时区要在盘点之前设好：InvenTree 默认用 UTC，北京时间 0–8 点盘点时，盘点日期会记成前一天。已有的实例在 `.env` 中加上这一行，再运行 `docker compose up -d`。
 - `invoke superuser` 交互式创建管理员账号；官方 `.env` 里的 `INVENTREE_ADMIN_*` 默认是注释掉的，不建账号就无法登录，也取不到 API 令牌。
+- `INVENTREE_ALLOWED_HOSTS` 是允许访问的主机名，不写端口；其他主机名返回 400。`127.0.0.1` 给代理的健康检查用，缺少时代理一直是 unhealthy；`inventree-server` 给运行镜像用（§5）。换了公网 IP 或加了域名时同步修改，不要写 `*`。
 - 服务器：cn-tx-bj3-c9 是腾讯云轻量应用服务器（CentOS Stream 9），已装 Docker 29.9.2。
 - 数据库：用 compose 自带的 Postgres 17 容器；云数据库 MySQL 5.6 低于 InvenTree 要求的 8.0.11，不能用。
 - 对外访问：公网 IP 加非标准端口，不启用 HTTPS；令牌与密码经 HTTP 明文传输。
@@ -108,3 +111,29 @@ gh attestation verify "oci://${image}" --repo yuangezhizao/BOM-Ledger --source-r
 - 先在宿主机设置环境变量 `INVENTREE_API_TOKEN`；`-e` 只写变量名，令牌不出现在命令行中。
 - 导出文件以只读方式挂到容器的 `/work`，`*.xls` 由宿主机的 shell 展开为文件名，所以要在导出所在目录运行。
 - 运行 `setup`、`--version` 时把最后的 `import-orders *.xls` 换掉即可。
+
+## 6. 升级 InvenTree
+
+数据库迁移后不能直接换回旧版，要退回只能从备份恢复，所以先演练再升级。
+
+1. 看新版本的[变更日志](https://github.com/inventree/InvenTree/blob/master/CHANGELOG.md)，改 `scripts/inventree-dev.sh` 中的版本，在一次性实例上跑全部测试；变更日志不一定写全。
+2. 把最近的备份恢复到另一个旧版本的实例（§4），照下面的步骤升级一次，核对各类数据、图片与常用页面；怎样证明数据没有变见 [PR12 plan](superpowers/plans/2026-12-29-inventree-1.8.0-upgrade.md) 附录 A.2。
+3. 正式升级，在实例目录中运行；`<本仓库>` 是克隆下来的目录：
+
+   ```bash
+   bash <本仓库>/scripts/inventree-backup.sh --keep . r2:<桶>/bom-ledger/backup/inventree
+   docker compose down
+   # 编辑 .env：INVENTREE_TAG=<新版本>；对照官方新版的 docker-compose.yml、.env、Caddyfile，有改动的一并更新
+   docker compose pull
+   docker compose run --rm inventree-server invoke update
+   docker compose up -d --wait
+   bash <本仓库>/scripts/inventree-plugin.sh .
+   ```
+
+4. 用自己账号的令牌重新运行 `bom-ledger setup`（§3），再核对第 2 步的几项。
+
+从 1.7 升到 1.8.0 时：
+
+- compose 文件与 `Caddyfile` 没有变化，`.env` 只改了注释。
+- 在 `.env` 中加上 `INVENTREE_ALLOWED_HOSTS`（§1）。旧的 `config.yaml` 中允许任意主机名，升级不会改它，环境变量优先。
+- 采购单完成后不能再写参数，导入的做法随之改变（`docs/orders.md` §1）。

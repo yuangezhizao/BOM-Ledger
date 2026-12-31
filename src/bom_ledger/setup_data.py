@@ -132,7 +132,7 @@ def ensure_upload_limit(client: Client) -> int:
 def keep_depleted_stock(client: Client) -> int:
     """库存归零时不删库存项：改全局默认值，并把已有库存项逐条改掉，返回改动的库存项数（spec 2026-12-22 Q7）。
 
-    InvenTree 1.7.6 的库存列表不能按 delete_on_deplete 过滤，只能全部列出后逐条检查。
+    InvenTree 1.8.0 的库存列表仍不能按 delete_on_deplete 过滤，只能全部列出后逐条检查。
     """
     if client.get("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/")["value"] is not False:
         client.patch("settings/global/STOCK_DELETE_DEPLETED_DEFAULT/", {"value": False})

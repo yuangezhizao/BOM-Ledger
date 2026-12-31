@@ -78,11 +78,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 必须带唯一的 name：不带时只有第一次返回令牌（docs/superpowers/specs/2026-12-14-bom-ledger-cloudagent-env-design.md §2.4）
-          resp=$(curl -sS -u admin:dev-admin-pass "http://localhost/api/user/token/?name=ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
-          # 取不到令牌时响应里没有令牌，可以原样打印；令牌必须是非空的单行字符串，否则在这里失败，不写进 GITHUB_ENV
-          token=$(printf '%s' "${resp}" | python3 -c 'import json,sys; t = json.load(sys.stdin).get("token"); assert isinstance(t, str) and t and not set(t) & set("\r\n"); print(t)' 2>/dev/null) \
-            || { echo "::error::取令牌失败，响应：${resp}"; exit 1; }
+          # 失败时脚本把原因写到 stderr 并退出 1，赋值随之失败；令牌必须是非空的单行，否则不写进 GITHUB_ENV。不打印它的值，失败时也不打印
+          token=$(.venv/bin/python scripts/inventree-token.py "ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
+          [[ "${token}" =~ ^[[:graph:]]+$ ]] || { echo "::error::取到的令牌不是单行文本"; exit 1; }
           echo "::add-mask::${token}"
           echo "INVENTREE_API_TOKEN=${token}" >> "${GITHUB_ENV}"
 

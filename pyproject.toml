@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "OSHWHub 复刻项目的物料台账：把立创商城与淘宝的订单、嘉立创 EDA 的 BOM 导入 InvenTree"
 requires-python = ">=3.12"
 dependencies = [
-    "inventree==0.25.1",
+    "inventree==1.0.0",
     "click==8.5.1",
     "openpyxl==3.1.5",
     "xlrd==2.0.2",

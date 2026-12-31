@@ -9,14 +9,14 @@
 ```bash
 .venv/bin/pytest -q
 export INVENTREE_API_HOST=http://localhost
-export INVENTREE_API_TOKEN=$(curl -s -u admin:dev-admin-pass "http://localhost/api/user/token/?name=pytest-$(date +%s%N)" | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+export INVENTREE_API_TOKEN=$(.venv/bin/python scripts/inventree-token.py)
 export BOM_LEDGER_TEST_INSTANCE=1
 .venv/bin/pytest -q
 ```
 
 - 第一次运行只跑单元测试，集成测试显示为 skipped；设置三个环境变量后，同一条命令连同集成测试一起运行。
 - CI 在 runner 上用 `scripts/inventree-dev.sh` 起一次性实例运行同一条命令，集成测试有一个 skipped 即失败（`.github/AGENTS.md`）。
-- 取令牌要带唯一的 `name`：不带时只有第一次返回令牌，之后返回 `["Token is not newly created."]`。
+- 取令牌用 `scripts/inventree-token.py`，它以开发用的管理员登录 `INVENTREE_API_HOST`，令牌一年后到期。名称每次不同：再次请求同一名称时旧的令牌立即失效，两边同时测试会互相顶掉。1.8.0 的新实例不能再用 `curl -u` 取令牌。
 - Cursor Cloud Agent 中实例已自动运行，地址同上（根目录的 `AGENTS.md`）；自建实例时 Docker 的 iptables 要用 legacy 后端，否则 compose 的自定义网络可能不通（PR1 plan 附录 A.3）。
 - 只跑一个文件：`.venv/bin/pytest tests/unit/test_lcsc_orders.py`；按名字筛选：加 `-k cancel`；只列出不运行：加 `--collect-only -q`。
 - 依赖：pytest 9.2.0 与 xlwt 1.3.0（在测试中生成 `.xls`），都在 `pyproject.toml` 的 `dev` 依赖中；其中的 ruff 用于格式化与 Lint，不参与测试。
@@ -46,6 +46,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
 | `unit/test_order_states.py` | `orders_sync.py` 的 `lcsc_state` |
 | `unit/test_orders_sync.py` | `orders_sync.py` 的 `sync_orders`、`receive_outstanding` |
 | `unit/test_config.py` | `config.py` |
+| `unit/test_token_script.py` | 仓库根目录的 `scripts/inventree-token.py` |
 | `unit/test_inventree_client.py` | `inventree_client.py` |
 | `unit/test_cli.py` | `cli.py` |
 | `unit/test_barcode_plugin.py` | 仓库根目录的 `inventree_plugins/bom_ledger_barcodes.py` |
@@ -104,6 +105,7 @@ export BOM_LEDGER_TEST_INSTANCE=1
   - 新零件建制造商零件与「封装」参数；已有零件补供应商零件时沿用已有的制造商零件。
   - 订单级信息写成采购单参数与 `start_date`，收货批号为订单编号；已完成的采购单不再写参数，列出缺的，其他订单照常导入；InvenTree 中已取消的不写。
   - 运费附加行在下单前写入，发货后补快递单号，退回运费时删去，收货后不再改；带运费与参数的重复导入不写入。
+- `test_token_script.py`：`scripts/inventree-token.py` 只打印令牌，不用环境变量中的旧令牌；默认每次用不同的名称，也可以指定；取到的不可用时说明原因，不泄露响应。
 - `test_config.py`：环境变量校验；令牌含可见 ASCII 以外的字符时报错，报错不含令牌；`Settings` 的 repr 不含令牌。
 - `test_inventree_client.py`：
   - 请求失败时错误信息不含令牌。
