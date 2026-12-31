@@ -336,3 +336,8 @@ def test_manufacturer_parts_parameters_freight_and_batch(client, basics, tmp_pat
     }
     again = sync_orders(client, basics, export("invoiced-again.xlsx", "2026/09/07 09:00", **details, 发票号="2695"))
     assert (again.freight_written, again.parameters_written, again.awaiting_invoice) == (0, 0, [])
+
+    late = export("late.xlsx", "2026/09/07 09:00", **details, 发票号="2695", 开票时间="2026/09/08 10:00")
+    result = sync_orders(client, basics, late)
+    assert (result.parameters_written, result.parameters_skipped) == (0, {order_no: ["开票时间"]})
+    assert "开票时间" not in params()

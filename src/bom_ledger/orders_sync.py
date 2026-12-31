@@ -61,6 +61,8 @@ class OrderSyncResult:
     """商品行有改动的在途采购单。"""
     awaiting_invoice: list[str] = field(default_factory=list)
     """已签收但还没有发票号、这次没有收货的订单编号。"""
+    parameters_skipped: dict[str, list[str]] = field(default_factory=dict)
+    """已完成的采购单缺少、但已不能写入的参数：订单编号到参数名。"""
 
 
 def ensure_lcsc_parts(
@@ -264,26 +266,38 @@ def sync_order_parameters(
     existing: dict[tuple[int, int], dict],
     po_pk: int,
     line,
-    update: bool,
     fields: dict[str, str] = ORDER_PARAMETERS,
 ) -> int:
-    """按 fields（模板名到 line 的字段）写采购单参数，空值不写；update 为假时（已完成的采购单）只补缺的，旧导出不会改掉已有的值。返回写入数。"""
+    """按 fields（模板名到 line 的字段）让已下单的采购单的参数与导出一致，空值不写；返回写入数。"""
     written = 0
-    for name, attribute in fields.items():
-        value = (getattr(line, attribute) or "")[:500]
-        if not value:
-            continue
+    for name, value in _order_parameters(line, fields).items():
         current = existing.get((po_pk, templates[name]))
         if current is None:
             client.post(
                 "parameter/", {"template": templates[name], "model_type": PO_MODEL, "model_id": po_pk, "data": value}
             )
-        elif update and current["data"] != value:
+        elif current["data"] != value:
             client.patch(f"parameter/{current['pk']}/", {"data": value})
         else:
             continue
         written += 1
     return written
+
+
+def missing_order_parameters(
+    templates: dict[str, int],
+    existing: dict[tuple[int, int], dict],
+    po_pk: int,
+    line,
+    fields: dict[str, str] = ORDER_PARAMETERS,
+) -> list[str]:
+    """导出中有、采购单上没有的参数名。已完成的采购单不能再写参数，只能列出来（spec 2026-12-29 §2.2）；值不同的不算，旧导出的值可能更旧。"""
+    return [name for name in _order_parameters(line, fields) if (po_pk, templates[name]) not in existing]
+
+
+def _order_parameters(line, fields: dict[str, str]) -> dict[str, str]:
+    values = {name: (getattr(line, attribute) or "")[:500] for name, attribute in fields.items()}
+    return {name: value for name, value in values.items() if value}
 
 
 def lcsc_state(line: OrderLine) -> str | None:
@@ -382,7 +396,7 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
     立创已取消的订单：已下单的采购单随之取消，还没有采购单的不新建。
     待下单的采购单是上次导入中断留下的半成品，遇到时在任何写入之前停止导入。
     已下单的采购单先改成与导出一致再收货：在途时部分退款或缺货的，数量与商品行随之改变（spec 2026-12-25 §3.2）。
-    运费附加行在下单前写入，已下单时随导出同步；订单级信息写成采购单参数，已完成的采购单只补缺的（spec 2026-12-21 §3.4）。
+    运费附加行在下单前写入，已下单时随导出同步；订单级信息在收货前写成采购单参数；已完成的采购单不能再写，缺的列在结果中（spec 2026-12-29 §3.2）。
     """
     existing = {po["supplier_reference"]: po for po in client.list("order/po/", supplier=basics.lcsc)}
     by_order: dict[str, list[OrderLine]] = defaultdict(list)
@@ -457,12 +471,13 @@ def sync_orders(client: Client, basics: Basics, lines: list[OrderLine]) -> Order
                 client, po["pk"], order_no, _po_lines(po["pk"], supplier_parts, order_lines)
             )
             result.freight_written += sync_freight(client, po["pk"], order_lines[0])
-        if placed or po["status"] == COMPLETE:
-            result.parameters_written += sync_order_parameters(
-                client, templates, parameters, po["pk"], head, update=placed
-            )
         if not placed:
+            if po["status"] == COMPLETE and (
+                missing := missing_order_parameters(templates, parameters, po["pk"], head)
+            ):
+                result.parameters_skipped[order_no] = missing
             continue
+        result.parameters_written += sync_order_parameters(client, templates, parameters, po["pk"], head)
         if state is None:
             wanted = _po_lines(po["pk"], supplier_parts, order_lines)
             if receive_outstanding(client, po["pk"], basics.inbox, batch=order_no, wanted=wanted):

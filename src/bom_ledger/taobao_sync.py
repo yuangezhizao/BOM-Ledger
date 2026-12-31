@@ -18,6 +18,7 @@ from bom_ledger.orders_sync import (
     ensure_manufacturer_part,
     ensure_states,
     ensure_templates,
+    missing_order_parameters,
     order_date,
     receive_outstanding,
     sync_freight,
@@ -103,6 +104,8 @@ class TaobaoSyncResult:
     freight_written: int = 0
     orders_changed: int = 0
     """商品行有改动的在途采购单。"""
+    parameters_skipped: dict[str, list[str]] = field(default_factory=dict)
+    """已完成的采购单缺少、但已不能写入的参数：订单号到参数名。"""
     pending_orders: int = 0
     pending_products: set[tuple[str, str]] = field(default_factory=set)
 
@@ -248,13 +251,16 @@ def sync_taobao(
                 client, po["pk"], order.order_no, _po_lines(po["pk"], supplier_parts, entry)
             )
             result.freight_written += sync_freight(client, po["pk"], entry)
-        if placed or po["status"] == COMPLETE:
-            fields = _OrderFields(order.ordered_at, order.shop, account, order.courier, order.tracking_no)
-            result.parameters_written += sync_order_parameters(
-                client, templates, parameters, po["pk"], fields, update=placed, fields=ORDER_FIELDS
-            )
+        fields = _OrderFields(order.ordered_at, order.shop, account, order.courier, order.tracking_no)
         if not placed:
+            if po["status"] == COMPLETE and (
+                missing := missing_order_parameters(templates, parameters, po["pk"], fields, ORDER_FIELDS)
+            ):
+                result.parameters_skipped[order.order_no] = missing
             continue
+        result.parameters_written += sync_order_parameters(
+            client, templates, parameters, po["pk"], fields, ORDER_FIELDS
+        )
         if order.status == SUCCESS:
             wanted = _po_lines(po["pk"], supplier_parts, entry)
             if receive_outstanding(

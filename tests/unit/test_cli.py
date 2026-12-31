@@ -56,6 +56,22 @@ def test_import_orders_lists_the_orders_waiting_for_an_invoice(order_file, monke
     assert output[1:] == ["已签收但还没有发票号，先不收货，开票后重新导出再导入：SO-A、SO-B"]
 
 
+SKIPPED = {"SO-A": ["快递公司", "开票时间"], "SO-B": ["bom标识"]}
+SKIPPED_LINES = [
+    "2 张已完成的采购单缺参数，InvenTree 不允许再写，没有写入（要补时见 docs/orders.md §1）：",
+    "  SO-A：快递公司、开票时间",
+    "  SO-B：bom标识",
+]
+
+
+def test_import_orders_lists_the_parameters_it_could_not_write(order_file, monkeypatch):
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
+    monkeypatch.setattr(cli, "sync_orders", lambda *args: OrderSyncResult(parameters_skipped=SKIPPED))
+    output = CliRunner().invoke(main, ["import-orders", str(order_file)]).output.splitlines()
+    assert output[1:] == SKIPPED_LINES
+
+
 def test_import_orders_rejects_a_directory(tmp_path):
     result = CliRunner().invoke(main, ["import-orders", str(tmp_path)])
     assert result.exit_code == 2
@@ -201,6 +217,16 @@ def test_import_taobao_reports_changed_orders_only_when_there_are_some(tmp_path,
         )
     assert [len(lines) for lines in outputs] == [1, 2]
     assert outputs[1][1] == "改了 2 张在途采购单的商品行，与本次导出和对应表一致"
+
+
+def test_import_taobao_lists_the_parameters_it_could_not_write(tmp_path, monkeypatch):
+    export = write_har(tmp_path / "淘宝.har", order("1001", "交易成功", [item("甲")], "1.00"))
+    update_map(tmp_path / "map.csv", read_hars([export]), lambda word: [])
+    monkeypatch.setattr(cli, "_client", lambda: None)
+    monkeypatch.setattr(cli, "ensure_basics", lambda client: None)
+    monkeypatch.setattr(cli, "sync_taobao", lambda *args: TaobaoSyncResult(parameters_skipped=SKIPPED))
+    args = ["import-taobao", str(export), "--map", str(tmp_path / "map.csv"), "--account", "账号甲"]
+    assert CliRunner().invoke(main, args).output.splitlines()[1:] == SKIPPED_LINES
 
 
 def test_import_images_reads_both_folders_and_lists_parts_without_a_picture(tmp_path, monkeypatch):

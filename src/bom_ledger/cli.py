@@ -39,6 +39,14 @@ def _client() -> Client:
     return Client.connect(s.inventree_host, s.inventree_token)
 
 
+def _echo_skipped_parameters(skipped: dict[str, list[str]]) -> None:
+    if not skipped:
+        return
+    click.echo(f"{len(skipped)} 张已完成的采购单缺参数，InvenTree 不允许再写，没有写入（要补时见 docs/orders.md §1）：")
+    for order_no, names in skipped.items():
+        click.echo(f"  {order_no}：{'、'.join(names)}")
+
+
 class _Group(click.Group):
     """配置、InvenTree 与文件格式的错误输出一行提示，不打印 traceback。"""
 
@@ -98,6 +106,7 @@ def import_orders(files):
         click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行，与本次导出一致")
     if r.awaiting_invoice:
         click.echo(f"已签收但还没有发票号，先不收货，开票后重新导出再导入：{'、'.join(r.awaiting_invoice)}")
+    _echo_skipped_parameters(r.parameters_skipped)
 
 
 @main.command("archive-orders")
@@ -161,6 +170,7 @@ def import_taobao(files, map_path, account):
         click.echo(f"改了 {r.orders_changed} 张在途采购单的商品行，与本次导出和对应表一致")
     if r.pending_orders:
         click.echo(f"没有导入 {r.pending_orders} 单：其中 {len(r.pending_products)} 种商品在对应表中还没核对完")
+    _echo_skipped_parameters(r.parameters_skipped)
 
 
 @main.command("archive-taobao")
