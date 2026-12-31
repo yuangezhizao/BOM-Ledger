@@ -97,6 +97,7 @@ def run_setup(monkeypatch, changes):
 
     monkeypatch.setattr(cli, "_client", lambda: None)
     for name, result in {
+        "check_timezone": None,
         "ensure_basics": Basics(inbox=1, cabinet=2, bags=3, lcsc=4, component_root=5),
         "ensure_drawers": (45, 0, 1),
         "ensure_settings": changes,
@@ -117,7 +118,8 @@ def test_setup_lists_the_settings_it_changed(monkeypatch):
         "抽屉 45（新建 0，移回 1），插件 1 个已启用，归零不删 改动库存项 6，单个文件最大 30 MB",
         "系统设置 6 项，改动 2：启用报告 否 → 是，存储条形码结果 否 → 是",
     ]
-    # 先改默认值再逐条改库存项
+    # 先查时区，漏设时什么都不写；先改默认值再逐条改库存项
+    assert calls[0] == "check_timezone"
     assert calls.index("ensure_settings") < calls.index("keep_depleted_stock")
 
 

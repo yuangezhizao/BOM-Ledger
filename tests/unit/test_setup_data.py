@@ -1,11 +1,15 @@
-from bom_ledger.setup_data import SETTINGS, drawer_specs, ensure_settings
+import pytest
+
+from bom_ledger.inventree_client import InvenTreeError
+from bom_ledger.setup_data import SETTINGS, check_timezone, drawer_specs, ensure_settings
 
 
 class FakeSettings:
-    """只实现全局设置的读写；writes 记下写过的设置。"""
+    """只实现全局设置的读写与启动配置的来源；writes 记下写过的设置。"""
 
-    def __init__(self, values=None):
+    def __init__(self, values=None, timezone="env"):
         self.values = {s.key: s.value for s in SETTINGS} | (values or {})
+        self.timezone = timezone
         self.writes = []
 
     def get(self, path):
@@ -15,6 +19,10 @@ class FakeSettings:
         key = path.removeprefix("settings/global/").rstrip("/")
         self.values[key] = data["value"]
         self.writes.append(key)
+
+    def list(self, path):
+        assert path == "admin/config/"
+        return [{"key": "INVENTREE_LANGUAGE", "source": "yaml"}, {"key": "INVENTREE_TIMEZONE", "source": self.timezone}]
 
 
 def test_drawers_follow_the_two_cabinets():
@@ -40,3 +48,11 @@ def test_changed_settings_are_put_back_and_reported():
     assert ensure_settings(client) == ["默认货币 USD → CNY", "启用报告 否 → 是", "地区格式 空 → zh-Hans-CN"]
     assert client.writes == ["INVENTREE_DEFAULT_CURRENCY", "REPORT_ENABLE", "REGIONAL_LOCALE"]
     assert ensure_settings(client) == []
+
+
+@pytest.mark.parametrize("source", ["yaml", "default"])
+def test_timezone_must_come_from_the_env_file(source):
+    """模板生成的 config.yaml 写着 UTC，所以来源是 yaml 也算没有设。"""
+    with pytest.raises(InvenTreeError, match="INVENTREE_TIMEZONE=Asia/Shanghai"):
+        check_timezone(FakeSettings(timezone=source))
+    check_timezone(FakeSettings(timezone="env"))

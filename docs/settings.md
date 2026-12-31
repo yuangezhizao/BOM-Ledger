@@ -25,7 +25,7 @@
 - **删除旧的操作记录** `AUDIT_LOG_DELETE_OLD_ENTRIES`（默认否）：库存变化的来历会丢。
 - **开放注册** `LOGIN_ENABLE_REG`（默认否）：实例在公网上时，任何人都能注册。
 
-时区不在表中：它是启动配置，写在实例目录的 `.env` 中（`docs/deploy.md` §1）。
+时区不在表中：它是启动配置，写在实例目录的 `.env` 中（`docs/deploy.md` §1），`setup` 只检查有没有设。
 
 ## 2. 什么时候运行 `setup`
 

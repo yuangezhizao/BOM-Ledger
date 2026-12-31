@@ -115,6 +115,18 @@ def ensure_drawers(client: Client, cabinet_root: int) -> tuple[int, int, int]:
     return len(specs), created, moved
 
 
+def check_timezone(client: Client) -> None:
+    """时区没有写在实例的 .env 中时报错。它是启动配置，接口改不了，也只给出来源、不给出值。
+
+    漏设时没有任何提示，而北京时间 0–8 点的盘点日期与库存历史会记成前一天，事后改不了（spec 2026-12-30 §2.10）。
+    """
+    if not any(c["key"] == "INVENTREE_TIMEZONE" and c["source"] == "env" for c in client.list("admin/config/")):
+        raise InvenTreeError(
+            "InvenTree 没有设时区，日期会按 UTC 记；在实例目录的 .env 中加一行 INVENTREE_TIMEZONE=Asia/Shanghai，"
+            "运行 docker compose up -d 后再试"
+        )
+
+
 def ensure_plugins(client: Client) -> None:
     """启用本仓库的插件；插件文件不在实例中时报错，一个都不启用。"""
     active = {p.get("key"): p.get("active") for p in client.list("plugins/")}

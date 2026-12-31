@@ -3,6 +3,7 @@ import pytest
 from bom_ledger.setup_data import (
     PLUGINS,
     SETTINGS,
+    check_timezone,
     drawer_specs,
     ensure_basics,
     ensure_drawers,
@@ -49,6 +50,10 @@ def test_plugins_are_enabled(client):
     ensure_plugins(client)
     ensure_plugins(client)
     assert [client.get(f"plugins/{slug}/")["active"] for slug in PLUGINS] == [True]
+
+
+def test_timezone_is_set_in_the_env_file(client):
+    check_timezone(client)
 
 
 def test_settings_are_restored_and_others_are_left_alone(client):

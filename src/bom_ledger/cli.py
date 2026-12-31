@@ -21,6 +21,7 @@ from bom_ledger.setup_data import (
     CABINET,
     PLUGINS,
     SETTINGS,
+    check_timezone,
     drawer_specs,
     ensure_basics,
     ensure_drawers,
@@ -68,6 +69,7 @@ def main():
 def setup():
     """创建库位树与元件柜抽屉、立创商城供应商与零件分类，固化系统设置，启用插件，库存归零不删（可重复执行）。"""
     client = _client()
+    check_timezone(client)
     b = ensure_basics(client)
     click.echo(f"待分拣区={b.inbox} 元件柜={b.cabinet} 项目袋={b.bags} 立创商城={b.lcsc}")
     drawers, created, moved = ensure_drawers(client, b.cabinet)
