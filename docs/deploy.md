@@ -1,6 +1,6 @@
 # 部署
 
-在 cn-tx-bj3-c9 上部署 InvenTree、装条码插件、备份，以及在服务器上用运行镜像运行 `bom-ledger`。在自己的电脑上安装 `bom-ledger` 见 README「安装」。
+在 cn-tx-bj3-c9 上部署 InvenTree、装插件、备份，以及在服务器上用运行镜像运行 `bom-ledger`。在自己的电脑上安装 `bom-ledger` 见 README「安装」。
 
 ## 1. InvenTree
 
@@ -40,9 +40,9 @@ docker compose up -d
 - 备份：见 §4，外加服务器快照。
 - 迁移：服务器到期（2027-09-23）与 CentOS Stream 9 停止维护（2027-05-31）前，用 InvenTree 备份迁到新机器。
 
-## 2. 条码插件
+## 2. 插件
 
-在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
+在服务器上克隆本仓库，运行 `bash scripts/inventree-plugin.sh ~/inventree`，再运行 `bom-ledger setup` 启用。条码插件让 App 扫立创袋子时直接打开对应的库存、扫立创送货单时打开对应的采购单；库存历史插件每小时给数量有变化的零件记一条历史（`docs/settings.md` §5）；脚本做什么见其开头的注释。升级 InvenTree 或更新本仓库后重新运行。
 
 ## 3. 账号与 API 令牌
 

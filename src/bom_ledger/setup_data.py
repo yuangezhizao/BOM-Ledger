@@ -9,7 +9,8 @@ COMPONENT_ROOT = "元器件"
 CABINET_LAYOUT = (("A", (("L", 18, 4), ("R", 9, 8))), ("B", (("L", 9, 8), ("R", 9, 8))))
 SIDES = {"L": "左", "R": "右"}
 BARCODES_SLUG = "bom-ledger-barcodes"
-PLUGINS = (BARCODES_SLUG,)
+STOCK_HISTORY_SLUG = "bom-ledger-stock-history"
+PLUGINS = (BARCODES_SLUG, STOCK_HISTORY_SLUG)
 UPLOAD_LIMIT_MB = 30
 
 
@@ -29,6 +30,11 @@ SETTINGS = (
     Setting("BARCODE_STORE_RESULTS", True, "存储条形码结果"),
     # 默认 100 条，盘点时很快就被挤掉。
     Setting("BARCODE_RESULTS_MAX_NUM", 5000, "扫码记录条数"),
+    # 0 为关掉自带的自动记录，它给全部零件各记一条；由库存历史插件代替，插件要用定时任务。
+    # 要在打开库存历史之前：两次写入之间断开时，自带的每日任务会给全部零件各记一条。
+    Setting("STOCKTAKE_AUTO_DAYS", 0, "自动盘点周期"),
+    Setting("STOCKTAKE_ENABLE", True, "库存历史"),
+    Setting("ENABLE_PLUGINS_SCHEDULE", True, "插件的定时任务"),
     Setting("REGIONAL_LOCALE", "zh-Hans-CN", "地区格式"),
 )
 
@@ -127,15 +133,24 @@ def check_timezone(client: Client) -> None:
         )
 
 
-def ensure_plugins(client: Client) -> None:
-    """启用本仓库的插件；插件文件不在实例中时报错，一个都不启用。"""
-    active = {p.get("key"): p.get("active") for p in client.list("plugins/")}
+def check_plugins(client: Client) -> dict[str, bool]:
+    """本仓库的插件是否已启用；插件文件不在实例中时报错。
+
+    要在改设置之前调用：SETTINGS 会关掉自带的自动记录，插件没有装好时库存历史就没有人记了。
+    """
+    # 文件不在时，列表中仍有以前的记录，is_installed 为否：从备份恢复到新实例时就是这样。
+    active = {p["key"]: bool(p.get("active")) for p in client.list("plugins/") if p.get("is_installed")}
     if missing := [slug for slug in PLUGINS if slug not in active]:
         raise InvenTreeError(
             f"InvenTree 中没有插件 {'、'.join(missing)}；先在实例所在的机器上运行 bash scripts/inventree-plugin.sh <实例目录>"
         )
-    for slug in PLUGINS:
-        if not active[slug]:
+    return {slug: active[slug] for slug in PLUGINS}
+
+
+def ensure_plugins(client: Client) -> None:
+    """启用本仓库的插件；缺任何一个时报错，一个都不启用。"""
+    for slug, active in check_plugins(client).items():
+        if not active:
             client.patch(f"plugins/{slug}/activate/", {"active": True})
 
 

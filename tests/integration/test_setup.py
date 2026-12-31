@@ -49,7 +49,7 @@ def test_cabinet_drawers_are_idempotent(client, basics):
 def test_plugins_are_enabled(client):
     ensure_plugins(client)
     ensure_plugins(client)
-    assert [client.get(f"plugins/{slug}/")["active"] for slug in PLUGINS] == [True]
+    assert [client.get(f"plugins/{slug}/")["active"] for slug in PLUGINS] == [True, True]
 
 
 def test_timezone_is_set_in_the_env_file(client):
@@ -66,6 +66,9 @@ def test_settings_are_restored_and_others_are_left_alone(client):
         "REPORT_ENABLE": False,
         "BARCODE_STORE_RESULTS": False,
         "BARCODE_RESULTS_MAX_NUM": 100,
+        "STOCKTAKE_ENABLE": False,
+        "STOCKTAKE_AUTO_DAYS": 7,
+        "ENABLE_PLUGINS_SCHEDULE": False,
         "REGIONAL_LOCALE": "",
     }
     assert set(changed) == {s.key for s in SETTINGS}

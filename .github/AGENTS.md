@@ -11,7 +11,7 @@
 
 ## 全部测试（`test`）
 
-- **实例**：`scripts/inventree-dev.sh "$RUNNER_TEMP/inventree-dev"` 准备一次性 InvenTree，`scripts/inventree-plugin.sh` 复制条码插件，再 `docker compose up -d --wait`；插件由集成测试与冒烟中的 `setup` 启用。脚本与 README「开发」、`.cursor/install.sh` 共用，版本号与开发用管理员账号只改脚本一处；改了它还要按 [`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」做草稿 Build。
+- **实例**：`scripts/inventree-dev.sh "$RUNNER_TEMP/inventree-dev"` 准备一次性 InvenTree，`scripts/inventree-plugin.sh` 复制本仓库的插件，再 `docker compose up -d --wait`；插件由集成测试与冒烟中的 `setup` 启用。脚本与 README「开发」、`.cursor/install.sh` 共用，版本号与开发用管理员账号只改脚本一处；改了它还要按 [`.cursor/AGENTS.md`](../.cursor/AGENTS.md)「验证」做草稿 Build。
 - **443 端口**：部分 runner 自带的进程占着 `127.0.0.2:443`，所以启动实例时只绑定 `127.0.0.1:443`；占用者写成 run 摘要页的注解（[spec](../docs/superpowers/specs/2026-12-25-ci-and-in-transit-design.md) §2.2、§3.3）。
 - **令牌**：用 `scripts/inventree-token.py` 取，名称为 `ci-<run_id>-<run_attempt>`，原因见 [`tests/README.md`](../tests/README.md) §1；取到后先 `::add-mask::`，取不到时脚本写出原因（其中没有令牌）并失败。
 - **测试**：根 `AGENTS.md` 的命令另加 `-rs --junitxml`。集成测试在缺环境变量或实例异常时会 skipped、退出码仍为 0，所以用 JUnit XML 核对 skipped 为 0、集成测试运行数不少于 `--collect-only -m integration` 收集到的数；新增 `skip` 的测试会让这一步失败，要先改核对。
