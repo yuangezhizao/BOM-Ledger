@@ -1,7 +1,7 @@
 # BOM-Ledger — BOM 导入设计规格
 
 - **日期**：2026-12-28
-- **状态**：已实施，PR [#11](https://github.com/yuangezhizao/BOM-Ledger/pull/11) 已改为 ready、未合并；Q1–Q12 均已定；验证见 plan §4，合并前审查见 plan §6
+- **状态**：已合并（PR #11，合并提交 `74a2fac`）；Q1–Q12 均已定；验证见 plan §4，合并前审查见 plan §6
 - **分支**：`pi/bom-import`，起点 `origin/dev` `07fcde2`（PR [#10](https://github.com/yuangezhizao/BOM-Ledger/pull/10) 合入），PR [#11](https://github.com/yuangezhizao/BOM-Ledger/pull/11)
 - **范围来源**：
   - PR1 spec [`2026-11-30-lcsc-order-import-design.md`](2026-11-30-lcsc-order-import-design.md) §3.5 后续 PR 的第 3 项「BOM 导入与等效料」。
